@@ -58,7 +58,9 @@ func TestPlaybackRequests(t *testing.T) {
 	baseURL, _ := url.Parse(srv.URL)
 	client := NewClient(baseURL, Options{})
 
-	if err := client.Play(context.Background(), PlayOptions{SeekSeconds: 7, ID: 2, URL: "http://x"}); err != nil {
+	seek := 7
+	id := 2
+	if err := client.Play(context.Background(), PlayOptions{SeekSeconds: &seek, ID: &id, URL: "http://x"}); err != nil {
 		t.Fatalf("Play() err = %v", err)
 	}
 	if err := client.Pause(context.Background(), PauseOptions{Toggle: true}); err != nil {
@@ -93,6 +95,36 @@ func TestPlaybackRequests(t *testing.T) {
 		if got := <-seen; got != want[i] {
 			t.Fatalf("call[%d] = %q; want %q", i, got, want[i])
 		}
+	}
+}
+
+func TestPlayExplicitZeroOmitsUnset(t *testing.T) {
+	t.Parallel()
+
+	seen := make(chan string, 2)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seen <- r.URL.String()
+		w.Header().Set("Content-Type", "application/xml")
+		_, _ = w.Write([]byte(`<ok/>`))
+	}))
+	t.Cleanup(srv.Close)
+
+	baseURL, _ := url.Parse(srv.URL)
+	client := NewClient(baseURL, Options{})
+
+	id := 0
+	if err := client.Play(context.Background(), PlayOptions{ID: &id}); err != nil {
+		t.Fatalf("Play(id=0) err = %v", err)
+	}
+	if err := client.Play(context.Background(), PlayOptions{}); err != nil {
+		t.Fatalf("Play(empty) err = %v", err)
+	}
+
+	if got := <-seen; got != "/Play?id=0" {
+		t.Fatalf("explicit zero = %q; want /Play?id=0", got)
+	}
+	if got := <-seen; got != "/Play" {
+		t.Fatalf("empty options = %q; want /Play with no id query", got)
 	}
 }
 

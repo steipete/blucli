@@ -13,6 +13,28 @@ import (
 	"github.com/steipete/blucli/internal/output"
 )
 
+// playFlagSet is the play command flag set. Go's flag.FlagSet has no
+// Changed method, so this one reports flags the caller actually passed.
+type playFlagSet struct {
+	*flag.FlagSet
+}
+
+func newPlayFlagSet(w io.Writer) *playFlagSet {
+	set := flag.NewFlagSet("play", flag.ContinueOnError)
+	set.SetOutput(w)
+	return &playFlagSet{FlagSet: set}
+}
+
+func (p *playFlagSet) Changed(name string) bool {
+	changed := false
+	p.Visit(func(f *flag.Flag) {
+		if f.Name == name {
+			changed = true
+		}
+	})
+	return changed
+}
+
 func cmdPlayback(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, verb string, args []string) int {
 	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
 	if resolveErr != nil {
@@ -25,8 +47,7 @@ func cmdPlayback(ctx context.Context, out *output.Printer, cfg config.Config, ca
 	var err error
 	switch verb {
 	case "play":
-		flags := flag.NewFlagSet("play", flag.ContinueOnError)
-		flags.SetOutput(out.Stderr())
+		flags := newPlayFlagSet(out.Stderr())
 
 		var playURL string
 		var seekSeconds int
@@ -46,7 +67,14 @@ func cmdPlayback(ctx context.Context, out *output.Printer, cfg config.Config, ca
 			out.Errorf("play: unexpected args: %q", strings.Join(rest, " "))
 			return 2
 		}
-		err = client.Play(ctx, bluos.PlayOptions{URL: playURL, SeekSeconds: seekSeconds, ID: id})
+		opts := bluos.PlayOptions{URL: playURL}
+		if flags.Changed("seek") {
+			opts.SeekSeconds = &seekSeconds
+		}
+		if flags.Changed("id") {
+			opts.ID = &id
+		}
+		err = client.Play(ctx, opts)
 	case "pause":
 		if len(args) > 0 {
 			out.Errorf("pause: unexpected args: %q", strings.Join(args, " "))
