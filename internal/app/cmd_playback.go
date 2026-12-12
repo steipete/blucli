@@ -46,7 +46,16 @@ func cmdPlayback(ctx context.Context, out *output.Printer, cfg config.Config, ca
 			out.Errorf("play: unexpected args: %q", strings.Join(rest, " "))
 			return 2
 		}
-		err = client.Play(ctx, bluos.PlayOptions{URL: playURL, SeekSeconds: seekSeconds, ID: id})
+		opts := bluos.PlayOptions{URL: playURL}
+		flags.Visit(func(f *flag.Flag) {
+			switch f.Name {
+			case "seek":
+				opts.SeekSeconds = &seekSeconds
+			case "id":
+				opts.ID = &id
+			}
+		})
+		err = client.Play(ctx, opts)
 	case "pause":
 		if len(args) > 0 {
 			out.Errorf("pause: unexpected args: %q", strings.Join(args, " "))

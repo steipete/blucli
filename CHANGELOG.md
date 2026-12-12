@@ -2,6 +2,10 @@
 
 ## 0.1.11 (Unreleased)
 
+- Security: build with Go 1.27.5 to address current standard-library advisories while retaining Go 1.25 source compatibility.
+
+- Playback: preserve explicit `--id 0` and `--seek 0` values while keeping bare `play` requests unchanged. Thanks @SebTardif.
+
 ## 0.1.10 (2026-11-15)
 
 **Highlights:** Player discovery now sends every scheduled LSDP query reliably, and release binaries include the Go security fix for GO-2026-6859.

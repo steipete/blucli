@@ -13,6 +13,8 @@ blu stop
 blu next
 blu prev
 blu play --url https://samplelib.com/lib/preview/mp3/sample-3s.mp3
+blu play --seek 0 # restart the current track
+blu play --id 0 # play queue item zero
 ```
 
 ## TuneIn

@@ -157,6 +157,40 @@ func TestRunPlayWithURL(t *testing.T) {
 	}
 }
 
+func TestRunPlayExplicitZero(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct {
+		name string
+		args []string
+		want string
+	}{
+		{"id", []string{"--id", "0"}, "/Play?id=0"},
+		{"seek", []string{"--seek", "0"}, "/Play?seek=0"},
+		{"both", []string{"--id", "0", "--seek", "0"}, "/Play?id=0&seek=0"},
+		{"unset", nil, "/Play"},
+		{"negative", []string{"--id", "-1", "--seek", "-1"}, "/Play"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gotURL := make(chan string, 1)
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				gotURL <- r.URL.String()
+				w.Header().Set("Content-Type", "application/xml")
+				_, _ = w.Write([]byte(`<ok/>`))
+			}))
+			t.Cleanup(srv.Close)
+			cfgPath := writeTestConfig(t, srv.URL)
+			var out, errOut bytes.Buffer
+			args := append([]string{"--config", cfgPath, "--discover=false", "play"}, tc.args...)
+			if code := Run(context.Background(), args, &out, &errOut); code != 0 {
+				t.Fatalf("exit code = %d; stderr=%q", code, errOut.String())
+			}
+			if got := <-gotURL; got != tc.want {
+				t.Fatalf("url = %q; want %q", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestRunStatusDryRunAllowsReads(t *testing.T) {
 	t.Parallel()
 

@@ -2,7 +2,7 @@ module github.com/steipete/blucli
 
 go 1.25.0
 
-toolchain go1.27.4
+toolchain go1.27.5
 
 require github.com/grandcat/zeroconf v1.0.0
 

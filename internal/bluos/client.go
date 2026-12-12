@@ -246,19 +246,21 @@ func (c *Client) SyncStatus(ctx context.Context, opts SyncStatusOptions) (SyncSt
 	return sync, nil
 }
 
+// PlayOptions is a /Play request. SeekSeconds and ID are omitted unless the
+// caller set them, so an explicit 0 is sent and a bare play is not.
 type PlayOptions struct {
-	SeekSeconds int
-	ID          int
+	SeekSeconds *int
+	ID          *int
 	URL         string
 }
 
 func (c *Client) Play(ctx context.Context, opts PlayOptions) error {
 	q := url.Values{}
-	if opts.SeekSeconds > 0 {
-		q.Set("seek", strconv.Itoa(opts.SeekSeconds))
+	if opts.SeekSeconds != nil && *opts.SeekSeconds >= 0 {
+		q.Set("seek", strconv.Itoa(*opts.SeekSeconds))
 	}
-	if opts.ID > 0 {
-		q.Set("id", strconv.Itoa(opts.ID))
+	if opts.ID != nil && *opts.ID >= 0 {
+		q.Set("id", strconv.Itoa(*opts.ID))
 	}
 	if opts.URL != "" {
 		q.Set("url", opts.URL)
