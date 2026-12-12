@@ -256,10 +256,10 @@ type PlayOptions struct {
 
 func (c *Client) Play(ctx context.Context, opts PlayOptions) error {
 	q := url.Values{}
-	if opts.SeekSeconds != nil {
+	if opts.SeekSeconds != nil && *opts.SeekSeconds >= 0 {
 		q.Set("seek", strconv.Itoa(*opts.SeekSeconds))
 	}
-	if opts.ID != nil {
+	if opts.ID != nil && *opts.ID >= 0 {
 		q.Set("id", strconv.Itoa(*opts.ID))
 	}
 	if opts.URL != "" {
