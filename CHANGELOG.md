@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.1.11 (2026-12-21)
 
 **Highlights:** Spotify dry runs no longer transfer or start playback, and release binaries include Go 1.27.5 security fixes.
