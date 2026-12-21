@@ -1,11 +1,14 @@
 # Changelog
 
-## 0.1.11 (Unreleased)
+## 0.1.11 (2026-12-21)
+
+**Highlights:** Spotify dry runs no longer transfer or start playback, and release binaries include Go 1.27.5 security fixes.
+
+### Changes
 
 - Spotify playback now honors `--dry-run` for both tracks and artists, including playback transfers.
-- Security: build with Go 1.27.5 to address current standard-library advisories while retaining Go 1.25 source compatibility.
-
 - Playback: preserve explicit `--id 0` and `--seek 0` values while keeping bare `play` requests unchanged. Thanks @SebTardif.
+- Security: build with Go 1.27.5 to address current standard-library advisories while retaining Go 1.25 source compatibility.
 
 ## 0.1.10 (2026-11-15)
 
