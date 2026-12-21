@@ -3,20 +3,19 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
-	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
 	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdSpotify(ctx context.Context, out *output.Printer, paths config.PathSet, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdSpotify(ctx context.Context, out *output.Printer, paths config.PathSet, target playerTarget, args []string) int {
 	if len(args) == 0 {
 		out.Errorf("spotify: missing subcommand (login|logout|open|devices|search|play)")
 		return 2
 	}
 
+	cfg, httpTimeout := target.cfg, target.options.Timeout
 	switch args[0] {
 	case "login":
 		return cmdSpotifyLogin(ctx, out, paths, cfg, httpTimeout, args[1:])
@@ -28,12 +27,10 @@ func cmdSpotify(ctx context.Context, out *output.Printer, paths config.PathSet, 
 		}
 		return 0
 	case "open":
-		device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-		if resolveErr != nil {
-			out.Errorf("device: %v", resolveErr)
+		client := target.client(ctx, out)
+		if client == nil {
 			return 1
 		}
-		client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 		if err := client.Play(ctx, bluos.PlayOptions{URL: "Spotify:play"}); err != nil {
 			if errors.Is(err, bluos.ErrDryRun) {
 				return 0
@@ -47,7 +44,7 @@ func cmdSpotify(ctx context.Context, out *output.Printer, paths config.PathSet, 
 	case "search":
 		return cmdSpotifySearch(ctx, out, paths, cfg, httpTimeout, args[1:])
 	case "play":
-		return cmdSpotifyPlay(ctx, out, paths, cfg, cache, deviceArg, allowDiscover, discoverTimeout, httpTimeout, dryRun, trace, args[1:])
+		return cmdSpotifyPlay(ctx, out, paths, target, args[1:])
 	default:
 		out.Errorf("spotify: unknown subcommand %q (expected login|logout|open|devices|search|play)", args[0])
 		return 2

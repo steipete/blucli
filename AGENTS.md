@@ -1,4 +1,4 @@
-# bluecli notes
+# blucli notes
 
 ## Prior art
 
@@ -10,4 +10,4 @@
 - Electron app; logic in `.../Contents/Resources/app.asar`
 - Quick inspect: `npx -y asar extract "/Applications/BluOS Controller.app/Contents/Resources/app.asar" /tmp/bluos-controller-asar`
 - Discovery: mDNS/Bonjour browse types `musc`, `musp`, `musz`, `mush`; uses first IPv4 + advertised port
-- Discovery fallback: LSDP UDP broadcast on port `11430` (query/parse logic lives in extracted JS)
+- Concurrent discovery: LSDP UDP broadcast on port `11430` (query/parse logic lives in extracted JS)

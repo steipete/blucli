@@ -80,60 +80,33 @@ func TestRunSleep(t *testing.T) {
 	}
 }
 
-func TestRunWatchStatusCancels(t *testing.T) {
+func TestRunWatchCancelsAfterFirstUpdate(t *testing.T) {
 	t.Parallel()
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	t.Cleanup(cancel)
+	for _, tc := range []struct {
+		mode, path, response, want string
+	}{
+		{"status", "/Status", `<status state="play" volume="10" etag="e1"/>`, "vol=10"},
+		{"sync", "/SyncStatus", `<SyncStatus group="G" etag="x"><master port="11000">host</master></SyncStatus>`, "group: G"},
+	} {
+		t.Run(tc.mode, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+			defer cancel()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path != tc.path || r.URL.Query().Get("timeout") != "30" {
+					t.Errorf("unexpected poll: %s", r.URL)
+				}
+				w.Header().Set("Content-Type", "application/xml")
+				_, _ = io.WriteString(w, tc.response)
+			}))
+			defer srv.Close()
 
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/Status" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/xml")
-		_, _ = w.Write([]byte(`<status state="play" volume="10" mute="0" artist="A" title1="T" etag="e1"/>`))
-	}))
-	t.Cleanup(srv.Close)
-
-	cfgPath := writeTestConfig(t, srv.URL)
-
-	var out bytes.Buffer
-	var errOut bytes.Buffer
-	code := Run(ctx, []string{"--config", cfgPath, "--discover=false", "watch", "status"}, cancelOnWrite{Writer: &out, cancel: cancel}, &errOut)
-	if code != 0 {
-		t.Fatalf("exit code = %d; stderr=%q", code, errOut.String())
-	}
-	if got := out.String(); got == "" || !strings.Contains(got, "vol=10") {
-		t.Fatalf("stdout = %q; want printed status", got)
-	}
-}
-
-func TestRunWatchSyncCancels(t *testing.T) {
-	t.Parallel()
-
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-	t.Cleanup(cancel)
-
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/SyncStatus" {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/xml")
-		_, _ = w.Write([]byte(`<SyncStatus group="G" volume="10" mute="0" etag="x"><master port="11000">host</master></SyncStatus>`))
-	}))
-	t.Cleanup(srv.Close)
-
-	cfgPath := writeTestConfig(t, srv.URL)
-
-	var out bytes.Buffer
-	var errOut bytes.Buffer
-	code := Run(ctx, []string{"--config", cfgPath, "--discover=false", "watch", "sync"}, cancelOnWrite{Writer: &out, cancel: cancel}, &errOut)
-	if code != 0 {
-		t.Fatalf("exit code = %d; stderr=%q", code, errOut.String())
-	}
-	if got := out.String(); got == "" || !strings.Contains(got, "group: G") {
-		t.Fatalf("stdout = %q; want printed syncstatus", got)
+			var out, errOut bytes.Buffer
+			args := []string{"--config", writeTestConfig(t, srv.URL), "--discover=false", "watch", tc.mode}
+			code := Run(ctx, args, cancelOnWrite{Writer: &out, cancel: cancel}, &errOut)
+			if code != 0 || !strings.Contains(out.String(), tc.want) {
+				t.Fatalf("exit %d, stdout=%q stderr=%q", code, out.String(), errOut.String())
+			}
+		})
 	}
 }

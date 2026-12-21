@@ -83,7 +83,7 @@ func TestSaveConfig_CreatesParentDir(t *testing.T) {
 func TestConfigPath_Explicit(t *testing.T) {
 	t.Parallel()
 
-	if got, err := ConfigPath("/tmp/x.json"); err != nil || got != "/tmp/x.json" {
+	if got, err := configPath("/tmp/x.json"); err != nil || got != "/tmp/x.json" {
 		t.Fatalf("got=%q err=%v", got, err)
 	}
 }

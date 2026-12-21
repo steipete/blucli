@@ -1,7 +1,6 @@
 package bluos
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -20,21 +19,10 @@ type Preset struct {
 	Name  string `xml:"name,attr" json:"name,omitempty"`
 	Image string `xml:"image,attr" json:"image,omitempty"`
 	URL   string `xml:"url,attr" json:"url,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 func (c *Client) Presets(ctx context.Context) (Presets, error) {
-	data, err := c.getRead(ctx, "/Presets", nil)
-	if err != nil {
-		return Presets{}, err
-	}
-
-	var presets Presets
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&presets); err != nil {
-		return Presets{}, err
-	}
-	return presets, nil
+	return decodeXML[Presets](c.getRead(ctx, "/Presets", nil))
 }
 
 type LoadedResponse struct {
@@ -57,12 +45,12 @@ func (c *Client) LoadPreset(ctx context.Context, id string) (any, error) {
 	}
 
 	var loaded LoadedResponse
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&loaded); err == nil && loaded.XMLName.Local != "" {
+	if err := xml.Unmarshal(data, &loaded); err == nil && loaded.XMLName.Local != "" {
 		return loaded, nil
 	}
 
 	var presets Presets
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&presets); err == nil && presets.XMLName.Local != "" {
+	if err := xml.Unmarshal(data, &presets); err == nil && presets.XMLName.Local != "" {
 		return presets, nil
 	}
 

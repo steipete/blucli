@@ -3,90 +3,57 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
 	"strings"
-	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
-	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdQueue(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
-	if len(args) == 0 {
-		out.Errorf("queue: missing subcommand (list|clear|delete|move|save)")
-		return 2
-	}
-
-	var start, end int
-	var hasStart, hasEnd bool
-
-	sub := make([]string, 0, len(args))
+func cmdQueue(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
+	var opts bluos.PlaylistOptions
+	var sub []string
 	for i := 0; i < len(args); i++ {
-		switch {
-		case args[i] == "--start" || args[i] == "-start":
-			if i+1 >= len(args) {
-				out.Errorf("queue: --start requires value")
-				return 2
-			}
-			v, err := output.ParseIntInRange(args[i+1], 0, 1<<30)
-			if err != nil {
-				out.Errorf("queue: --start: %v", err)
-				return 2
-			}
-			start, hasStart = v, true
+		arg := args[i]
+		key, raw, inline := strings.Cut(arg, "=")
+		if !inline && (key == "-start" || key == "-end") {
+			key = "-" + key
+		}
+		if key != "--start" && key != "--end" {
+			sub = append(sub, arg)
+			continue
+		}
+		if !inline {
 			i++
-		case strings.HasPrefix(args[i], "--start="):
-			v, err := output.ParseIntInRange(strings.TrimPrefix(args[i], "--start="), 0, 1<<30)
-			if err != nil {
-				out.Errorf("queue: --start: %v", err)
+			if i == len(args) {
+				out.Errorf("queue: %s requires value", key)
 				return 2
 			}
-			start, hasStart = v, true
-		case args[i] == "--end" || args[i] == "-end":
-			if i+1 >= len(args) {
-				out.Errorf("queue: --end requires value")
-				return 2
-			}
-			v, err := output.ParseIntInRange(args[i+1], 0, 1<<30)
-			if err != nil {
-				out.Errorf("queue: --end: %v", err)
-				return 2
-			}
-			end, hasEnd = v, true
-			i++
-		case strings.HasPrefix(args[i], "--end="):
-			v, err := output.ParseIntInRange(strings.TrimPrefix(args[i], "--end="), 0, 1<<30)
-			if err != nil {
-				out.Errorf("queue: --end: %v", err)
-				return 2
-			}
-			end, hasEnd = v, true
-		default:
-			sub = append(sub, args[i])
+			raw = args[i]
+		}
+		value, err := output.ParseIntInRange(raw, 0, 1<<30)
+		if err != nil {
+			out.Errorf("queue: %s: %v", key, err)
+			return 2
+		}
+		if key == "--start" {
+			opts.Start = &value
+		} else {
+			opts.End = &value
 		}
 	}
+
 	if len(sub) == 0 {
 		out.Errorf("queue: missing subcommand (list|clear|delete|move|save)")
 		return 2
 	}
 
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 
 	switch sub[0] {
 	case "list":
-		opts := bluos.PlaylistOptions{}
-		if hasStart {
-			opts.Start = &start
-		}
-		if hasEnd {
-			opts.End = &end
-		}
 		pl, err := client.Playlist(ctx, opts)
 		if err != nil {
 			out.Errorf("queue list: %v", err)

@@ -188,3 +188,15 @@ func TestDryRunAllowsReadsBlocksWrites(t *testing.T) {
 	default:
 	}
 }
+
+func TestStatusAttributePrecedence(t *testing.T) {
+	s, err := decodeXML[Status]([]byte(`<status volume="0" mute="0" state="stop" secs="0" db="0" extra="ignored">
+	<volume>42</volume><mute>1</mute><state>play</state><secs>2</secs><db>1</db><title1> Song </title1></status>`), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.normalize()
+	if s.Volume != 0 || s.Mute || s.Secs != 0 || s.DB != 0 || s.State != "stop" || s.Title != "Song" {
+		t.Fatalf("unexpected status: %+v", s)
+	}
+}

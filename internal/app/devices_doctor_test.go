@@ -33,7 +33,7 @@ func TestCmdDevices_WritesCacheAndPrints(t *testing.T) {
 	var stderr bytes.Buffer
 	out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
 
-	code := cmdDevices(ctx, out, paths, config.Config{}, config.DiscoveryCache{}, 250*time.Millisecond)
+	code := cmdDevices(ctx, out, paths, config.DiscoveryCache{}, 250*time.Millisecond)
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, stderr.String())
 	}
@@ -64,7 +64,7 @@ func TestCmdDevices_WarnsWhenDiscoveryEmptyButCacheHasDevices(t *testing.T) {
 	var stderr bytes.Buffer
 	out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
 
-	code := cmdDevices(ctx, out, paths, config.Config{}, cache, 250*time.Millisecond)
+	code := cmdDevices(ctx, out, paths, cache, 250*time.Millisecond)
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, stderr.String())
 	}
@@ -103,7 +103,7 @@ func TestCmdDoctor_StubbedDiscoveryAndStatus(t *testing.T) {
 	var stderr bytes.Buffer
 	out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
 
-	code := cmdDoctor(ctx, out, config.Config{}, config.DiscoveryCache{}, 250*time.Millisecond, 2*time.Second)
+	code := cmdDoctor(ctx, out, 250*time.Millisecond, 2*time.Second)
 	if code != 0 {
 		t.Fatalf("code=%d stderr=%q", code, stderr.String())
 	}
@@ -123,7 +123,7 @@ func TestCmdDoctor_NoDevices(t *testing.T) {
 	var stderr bytes.Buffer
 	out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
 
-	code := cmdDoctor(ctx, out, config.Config{}, config.DiscoveryCache{}, 250*time.Millisecond, 250*time.Millisecond)
+	code := cmdDoctor(ctx, out, 250*time.Millisecond, 250*time.Millisecond)
 	if code != 1 {
 		t.Fatalf("code=%d; want 1", code)
 	}

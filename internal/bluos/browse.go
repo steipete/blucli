@@ -20,8 +20,6 @@ type Browse struct {
 	Type    string   `xml:"type,attr" json:"type,omitempty"`
 
 	Items []BrowseItem `xml:"item" json:"items,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 type BrowseItem struct {
@@ -31,8 +29,6 @@ type BrowseItem struct {
 	BrowseKey string `xml:"browseKey,attr" json:"browseKey,omitempty"`
 	PlayURL   string `xml:"playURL,attr" json:"playURL,omitempty"`
 	AddURL    string `xml:"addURL,attr" json:"addURL,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 func (c *Client) Browse(ctx context.Context, opts BrowseOptions) (Browse, error) {
@@ -45,16 +41,7 @@ func (c *Client) Browse(ctx context.Context, opts BrowseOptions) (Browse, error)
 		q.Set("withContextMenuItems", "1")
 	}
 
-	data, err := c.getRead(ctx, "/Browse", q)
-	if err != nil {
-		return Browse{}, err
-	}
-
-	var browse Browse
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&browse); err != nil {
-		return Browse{}, err
-	}
-	return browse, nil
+	return decodeXML[Browse](c.getRead(ctx, "/Browse", q))
 }
 
 type PlaylistsOptions struct {
@@ -79,8 +66,6 @@ type PlaylistName struct {
 	Tracks         int    `xml:"tracks,attr" json:"tracks,omitempty"`
 	TimeSeconds    int    `xml:"time,attr" json:"time,omitempty"`
 	DeletePlaylist int    `xml:"deletePlaylist,attr" json:"deletePlaylist,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 func (c *Client) Playlists(ctx context.Context, opts PlaylistsOptions) (Playlists, error) {
@@ -95,16 +80,7 @@ func (c *Client) Playlists(ctx context.Context, opts PlaylistsOptions) (Playlist
 		q.Set("expr", opts.Expr)
 	}
 
-	data, err := c.getRead(ctx, "/Playlists", q)
-	if err != nil {
-		return Playlists{}, err
-	}
-
-	var playlists Playlists
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&playlists); err != nil {
-		return Playlists{}, err
-	}
-	return playlists, nil
+	return decodeXML[Playlists](c.getRead(ctx, "/Playlists", q))
 }
 
 type RadioBrowseOptions struct {
@@ -135,8 +111,6 @@ type RadioItem struct {
 	InputType string `xml:"inputType,attr" json:"inputType,omitempty"`
 
 	PlayerName string `xml:"playerName,attr" json:"playerName,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 func (c *Client) RadioBrowse(ctx context.Context, opts RadioBrowseOptions) (RadioBrowse, error) {
@@ -146,16 +120,7 @@ func (c *Client) RadioBrowse(ctx context.Context, opts RadioBrowseOptions) (Radi
 		q.Set("expr", opts.Expr)
 	}
 
-	data, err := c.getRead(ctx, "/RadioBrowse", q)
-	if err != nil {
-		return RadioBrowse{}, err
-	}
-
-	var rb RadioBrowse
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&rb); err != nil {
-		return RadioBrowse{}, err
-	}
-	return rb, nil
+	return decodeXML[RadioBrowse](c.getRead(ctx, "/RadioBrowse", q))
 }
 
 func (c *Client) Sleep(ctx context.Context) (int, error) {
@@ -167,9 +132,5 @@ func (c *Client) Sleep(ctx context.Context) (int, error) {
 	if s == "" {
 		return 0, nil
 	}
-	n, err := strconv.Atoi(s)
-	if err != nil {
-		return 0, err
-	}
-	return n, nil
+	return strconv.Atoi(s)
 }

@@ -1,7 +1,6 @@
 package bluos
 
 import (
-	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
@@ -24,8 +23,6 @@ type Playlist struct {
 	Repeat   int      `xml:"repeat,attr" json:"repeat"`
 
 	Songs []PlaylistSong `xml:"song" json:"songs,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 type PlaylistSong struct {
@@ -38,8 +35,6 @@ type PlaylistSong struct {
 	Album   string `xml:"alb" json:"album,omitempty"`
 	Fn      string `xml:"fn" json:"fn,omitempty"`
 	Quality string `xml:"quality" json:"quality,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 func (c *Client) Playlist(ctx context.Context, opts PlaylistOptions) (Playlist, error) {
@@ -51,29 +46,11 @@ func (c *Client) Playlist(ctx context.Context, opts PlaylistOptions) (Playlist, 
 		q.Set("end", strconv.Itoa(*opts.End))
 	}
 
-	data, err := c.getRead(ctx, "/Playlist", q)
-	if err != nil {
-		return Playlist{}, err
-	}
-
-	var pl Playlist
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&pl); err != nil {
-		return Playlist{}, err
-	}
-	return pl, nil
+	return decodeXML[Playlist](c.getRead(ctx, "/Playlist", q))
 }
 
 func (c *Client) Clear(ctx context.Context) (Playlist, error) {
-	data, err := c.getWrite(ctx, "/Clear", nil)
-	if err != nil {
-		return Playlist{}, err
-	}
-
-	var pl Playlist
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&pl); err != nil {
-		return Playlist{}, err
-	}
-	return pl, nil
+	return decodeXML[Playlist](c.getWrite(ctx, "/Clear", nil))
 }
 
 func (c *Client) Delete(ctx context.Context, id int) (Playlist, error) {
@@ -83,16 +60,7 @@ func (c *Client) Delete(ctx context.Context, id int) (Playlist, error) {
 	q := url.Values{}
 	q.Set("id", strconv.Itoa(id))
 
-	data, err := c.getWrite(ctx, "/Delete", q)
-	if err != nil {
-		return Playlist{}, err
-	}
-
-	var pl Playlist
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&pl); err != nil {
-		return Playlist{}, err
-	}
-	return pl, nil
+	return decodeXML[Playlist](c.getWrite(ctx, "/Delete", q))
 }
 
 func (c *Client) Move(ctx context.Context, oldID, newID int) (Playlist, error) {
@@ -103,16 +71,7 @@ func (c *Client) Move(ctx context.Context, oldID, newID int) (Playlist, error) {
 	q.Set("old", strconv.Itoa(oldID))
 	q.Set("new", strconv.Itoa(newID))
 
-	data, err := c.getWrite(ctx, "/Move", q)
-	if err != nil {
-		return Playlist{}, err
-	}
-
-	var pl Playlist
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&pl); err != nil {
-		return Playlist{}, err
-	}
-	return pl, nil
+	return decodeXML[Playlist](c.getWrite(ctx, "/Move", q))
 }
 
 type SaveResponse struct {
@@ -127,14 +86,5 @@ func (c *Client) Save(ctx context.Context, name string) (SaveResponse, error) {
 	q := url.Values{}
 	q.Set("name", name)
 
-	data, err := c.getWrite(ctx, "/Save", q)
-	if err != nil {
-		return SaveResponse{}, err
-	}
-
-	var resp SaveResponse
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&resp); err != nil {
-		return SaveResponse{}, err
-	}
-	return resp, nil
+	return decodeXML[SaveResponse](c.getWrite(ctx, "/Save", q))
 }

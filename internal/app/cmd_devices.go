@@ -10,9 +10,7 @@ import (
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdDevices(ctx context.Context, out *output.Printer, paths config.PathSet, cfg config.Config, cache config.DiscoveryCache, discoverTimeout time.Duration) int {
-	_ = cfg
-
+func cmdDevices(ctx context.Context, out *output.Printer, paths config.PathSet, cache config.DiscoveryCache, discoverTimeout time.Duration) int {
 	ctx, cancel := context.WithTimeout(ctx, discoverTimeout)
 	defer cancel()
 
@@ -22,18 +20,7 @@ func cmdDevices(ctx context.Context, out *output.Printer, paths config.PathSet, 
 		return 1
 	}
 
-	now := time.Now()
-	cacheDevices := make([]config.Device, 0, len(devices))
-	for _, device := range devices {
-		cacheDevices = append(cacheDevices, config.Device{
-			ID:   device.ID,
-			Host: device.Host,
-			Port: device.Port,
-			Name: device.Name,
-			Type: device.Type,
-		})
-	}
-	newCache := config.NewDiscoveryCache(now, cacheDevices)
+	newCache := config.NewDiscoveryCache(time.Now(), playerDevices(devices))
 	if err := config.SaveDiscoveryCache(paths.CachePath, newCache); err != nil {
 		out.Errorf("cache write: %v", err)
 		return 1

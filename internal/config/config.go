@@ -87,24 +87,16 @@ func configPath(explicit string) (string, error) {
 	return paths.ConfigPath, nil
 }
 
-func ConfigPath(explicit string) (string, error) {
-	return configPath(explicit)
-}
-
 func ensureParentDir(path string) error {
 	dir := filepath.Dir(path)
 	return os.MkdirAll(dir, 0o755)
 }
 
 func SaveConfig(path string, cfg Config) error {
-	if path == "" {
-		paths, err := Paths()
-		if err != nil {
-			return err
-		}
-		path = paths.ConfigPath
+	path, err := configPath(path)
+	if err != nil {
+		return err
 	}
-
 	if err := ensureParentDir(path); err != nil {
 		return err
 	}

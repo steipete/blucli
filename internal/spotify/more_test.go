@@ -2,7 +2,6 @@ package spotify
 
 import (
 	"context"
-	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -186,14 +185,5 @@ func TestDoJSON_Non2xx(t *testing.T) {
 	err := api.doJSON(context.Background(), "AT", http.MethodGet, "/v1/search?q=x&type=track&limit=1", nil, &out)
 	if err == nil {
 		t.Fatalf("want error")
-	}
-}
-
-func TestTransfer_JSONMarshal(t *testing.T) {
-	t.Parallel()
-
-	body, _ := json.Marshal(TransferRequest{DeviceIDs: []string{"d"}, Play: true})
-	if string(body) == "" {
-		t.Fatalf("empty")
 	}
 }

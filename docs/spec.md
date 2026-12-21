@@ -1,50 +1,15 @@
 # blu — BluOS CLI (spec)
 
-Status: in progress.
-
-## Goals
-
-- Fast CLI to control BluOS players (HTTP+XML Custom Integration API).
-- Zero setup default: auto-discover players via mDNS; pick device via `--device` / `BLU_DEVICE` / config.
-- Core controls: status, playback, volume, grouping.
-- Good defaults: timeouts, readable errors, JSON output for scripting.
-- Strong hygiene: formatter + linter + CI + tests.
-
-## Non-goals
-
-- Fixed groups / surround / advanced settings flows (unless API docs stabilize).
-- Auth for BluOS API (it’s unauthenticated on LAN).
-- Full streaming-service parity (Spotify search/control requires separate OAuth + Web API; supported as an optional “bonus”).
-
-## Progress checklist
-
-- [x] Repo hygiene: `gofmt`/`golangci-lint`/CI (`.github/workflows/ci.yml`)
-- [x] Discovery: mDNS types `musc/musp/musz/mush` + cache (`blu devices`)
-- [x] Device selection precedence + aliases + `BLU_DEVICE`
-- [x] Core playback: `play/pause/stop/next/prev`
-- [x] Shuffle + repeat
-- [x] Volume: get/set/up/down + mute on/off/toggle
-- [x] Grouping: `group status|add|remove`
-- [x] Watch: long-poll status/syncstatus
-- [x] Queue: list/clear/delete/move/save (+ optional add)
-- [x] Presets: list + load
-- [x] Browse/search: `browse`, `playlists`, `radiobrowse` (inputs)
-- [x] Sleep timer
-- [x] Diagnostics: `diag`, `doctor`
-- [x] Power-user: `raw` endpoint runner + `--dry-run`
-- [x] Optional: Spotify Web API integration (`blu spotify …`) for search + “play <artist>”
-- [x] Compare against BluShell/pyblu/BluOS Controller.app notes in spec
-- [x] Real-device verification (no-breakage, minimal disruption)
-
 ## Protocol facts used
 
-### Discovery (mDNS/Bonjour)
+### Discovery
 
 Observed in `/Applications/BluOS Controller.app` (Electron):
 
 - Browse `_musc._tcp`, `_musp._tcp`, `_musz._tcp`, `_mush._tcp` on `local.`
 - Use first IPv4 + advertised port as device endpoint.
 - TXT record contains `version=...` (when present).
+- LSDP broadcasts run alongside mDNS on UDP port 11430. Queries are scheduled at 0, 1, 2, 3, 5, 7 and 10 seconds with up to 249 ms of jitter. The default discovery window is 4 seconds. Use `blu --discover-timeout 12s devices` for the full sequence.
 
 ### BluOS Custom Integration API (HTTP)
 
@@ -71,6 +36,7 @@ Endpoints used by `blu`:
 - Grouping:
   - `GET /AddSlave?slave=<ip>&port=<port>[&group=<name>]`
   - `GET /RemoveSlave?slave=<ip>&port=<port>`
+- Queue and content:
   - `GET /Playlist[?start=<n>&end=<n>]`
   - `GET /Clear`
   - `GET /Delete?id=<n>`
@@ -106,7 +72,7 @@ Endpoints used by `blu`:
 
 If multiple devices: error + ask user to pick `--device`.
 
-### Commands (v0)
+### Commands
 
 - `blu completions bash|zsh`
 - `blu version`
@@ -120,11 +86,11 @@ If multiple devices: error + ask user to pick `--device`.
 - `blu volume get|set <0-100>|up|down`
 - `blu mute on|off|toggle`
 - `blu group status|add <slave> [--name <group>]|remove <slave>`
-- `blu queue list|clear|delete <id>|move <old> <new>|save <name>`
+- `blu queue list [--start <n>] [--end <n>]|clear|delete <id>|move <old> <new>|save <name>`
 - `blu presets list|load <id>`
 - `blu browse --key <key> [--q <query>] [--context]`
 - `blu playlists [--service <name>] [--category <cat>] [--expr <search>]`
-- `blu inputs` (aka `radiobrowse Capture`)
+- `blu inputs [list|play <id>]` (Capture service)
 - `blu tunein search|play [--pick <n>] [--id <id>] <query>`
 - `blu spotify login|logout|open|devices|search|play`
 - `blu sleep` (cycles sleep timer)
@@ -160,7 +126,7 @@ Contains `updated_at` + last discovered devices (id/host/port).
 - `cmd/blu`: entrypoint
 - `internal/app`: CLI parsing + command routing (testable `Run`)
 - `internal/bluos`: HTTP client + XML models (typed; ignores unknown attrs)
-- `internal/discovery`: mDNS discovery (zeroconf)
+- `internal/discovery`: mDNS (zeroconf) and LSDP discovery
 - `internal/config`: config + cache + device parsing
 - `internal/output`: printer (human + JSON)
 
@@ -169,14 +135,14 @@ Contains `updated_at` + last discovered devices (id/host/port).
 - `internal/bluos`: httptest server asserts request URLs; parses XML fixtures.
 - `internal/app`: run commands via `Run(ctx, args, stdout, stderr)`; assert output/exit codes.
 - `internal/config`: config and device parsing tests.
-- `internal/discovery`: unit tests for TXT parsing + entry conversion (no network).
+- `internal/discovery`: unit tests for TXT parsing, entry conversion and broadcast scheduling, plus a loopback UDP test.
 
 ## CI / quality gates
 
 - `go test ./...` (+ race on linux)
 - `golangci-lint` (includes gofmt/goimports/gofumpt checks)
 - `govulncheck ./...`
-- build matrix: linux/mac/windows (compile sanity)
+- test matrix on Linux, macOS and Windows, plus release builds on macOS
 
 ## Reference comparison (notes)
 
@@ -194,7 +160,7 @@ Contains `updated_at` + last discovered devices (id/host/port).
 
 - Confirms discovery details:
   - mDNS browse types `_musc._tcp`, `_musp._tcp`, `_musz._tcp`, `_mush._tcp`
-  - LSDP UDP broadcast query on port `11430` (useful fallback when mDNS is flaky).
+  - LSDP UDP broadcast query on port `11430`.
 
 ## Verification notes (2025-12-17)
 

@@ -4,17 +4,14 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"io"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
-	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdBrowse(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdBrowse(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
 	flags := flag.NewFlagSet("browse", flag.ContinueOnError)
 	flags.SetOutput(out.Stderr())
 
@@ -34,12 +31,10 @@ func cmdBrowse(ctx context.Context, out *output.Printer, cfg config.Config, cach
 		return 2
 	}
 
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 
 	browse, err := client.Browse(ctx, bluos.BrowseOptions{Key: key, Q: q, WithContextMenuItems: withContext})
 	if err != nil {
@@ -50,7 +45,7 @@ func cmdBrowse(ctx context.Context, out *output.Printer, cfg config.Config, cach
 	return 0
 }
 
-func cmdPlaylists(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdPlaylists(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
 	flags := flag.NewFlagSet("playlists", flag.ContinueOnError)
 	flags.SetOutput(out.Stderr())
 
@@ -65,12 +60,10 @@ func cmdPlaylists(ctx context.Context, out *output.Printer, cfg config.Config, c
 		return 2
 	}
 
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 
 	playlists, err := client.Playlists(ctx, bluos.PlaylistsOptions{Service: service, Category: category, Expr: expr})
 	if err != nil {
@@ -81,13 +74,11 @@ func cmdPlaylists(ctx context.Context, out *output.Printer, cfg config.Config, c
 	return 0
 }
 
-func cmdInputs(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+func cmdInputs(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 
 	sub := ""
 	if len(args) > 0 {

@@ -12,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/steipete/blucli/internal/bluos"
 	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
@@ -85,7 +86,7 @@ func TestSpotifyDevicesSearchAndPlay_StubbedAPI(t *testing.T) {
 	for _, mode := range []string{"track", "artist"} {
 		var stdout, stderr bytes.Buffer
 		out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
-		code := cmdSpotifyPlay(t.Context(), out, paths, cfg, config.DiscoveryCache{}, "", false, 0, 3*time.Second, true, &stderr,
+		code := cmdSpotifyPlay(t.Context(), out, paths, playerTarget{cfg: cfg, options: bluos.Options{Timeout: 3 * time.Second, DryRun: true, Trace: &stderr}},
 			[]string{"--type", mode, "--spotify-device", "dev1", "anything"})
 		if code != 0 || !strings.Contains(stdout.String(), `"type": "`+mode+`"`) {
 			t.Fatalf("dry-run %s: exit %d, stdout=%q stderr=%q", mode, code, stdout.String(), stderr.String())
@@ -127,7 +128,7 @@ func TestSpotifyDevicesSearchAndPlay_StubbedAPI(t *testing.T) {
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer
 		out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
-		code := cmdSpotifyPlay(context.Background(), out, paths, cfg, config.DiscoveryCache{}, "", false, 0, 3*time.Second, false, nil,
+		code := cmdSpotifyPlay(context.Background(), out, paths, playerTarget{cfg: cfg, options: bluos.Options{Timeout: 3 * time.Second}},
 			[]string{"--no-activate", "--type", "track", "--pick", "0", "--wait", "50ms", "anything"},
 		)
 		if code != 0 {
@@ -154,7 +155,7 @@ func TestSpotifyDevicesSearchAndPlay_StubbedAPI(t *testing.T) {
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer
 		out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
-		code := cmdSpotifyPlay(context.Background(), out, paths, cfg, config.DiscoveryCache{}, "", false, 0, 3*time.Second, false, nil,
+		code := cmdSpotifyPlay(context.Background(), out, paths, playerTarget{cfg: cfg, options: bluos.Options{Timeout: 3 * time.Second}},
 			[]string{"--no-activate", "--type", "artist", "--pick", "0", "--market", "US", "--wait", "50ms", "Garrett Emery"},
 		)
 		if code != 0 {
@@ -204,7 +205,7 @@ func TestSpotifyPlay_NoDeviceCandidates(t *testing.T) {
 	var stdout bytes.Buffer
 	var stderr bytes.Buffer
 	out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
-	code := cmdSpotifyPlay(context.Background(), out, paths, cfg, config.DiscoveryCache{}, "", false, 0, 3*time.Second, false, nil,
+	code := cmdSpotifyPlay(context.Background(), out, paths, playerTarget{cfg: cfg, options: bluos.Options{Timeout: 3 * time.Second}},
 		[]string{"--no-activate", "--wait", "1ms", "anything"},
 	)
 	if code != 1 {

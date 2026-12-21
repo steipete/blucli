@@ -1,4 +1,4 @@
-# blucli 🫐 — Pick a player, press play.
+# blucli
 
 [![CI](https://img.shields.io/github/actions/workflow/status/steipete/blucli/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/steipete/blucli/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/steipete/blucli?style=flat-square)](https://github.com/steipete/blucli/releases/latest)
@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/github/license/steipete/blucli?style=flat-square)](LICENSE)
 [![Homebrew](https://img.shields.io/badge/Homebrew-steipete%2Ftap-FBB040?style=flat-square&logo=homebrew&logoColor=black)](https://github.com/steipete/homebrew-tap)
 
-`blucli` is a command-line client for discovering and controlling Bluesound and NAD players that run BluOS. It gives people and scripts access to playback, grouping, queues, presets, browsing, and diagnostics over the local network.
+`blucli` is a command-line client for discovering and controlling Bluesound and NAD players that run BluOS. It controls playback, groups, queues and presets over the local network.
 
 ## Install
 
