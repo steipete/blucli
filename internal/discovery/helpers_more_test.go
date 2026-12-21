@@ -30,17 +30,3 @@ func TestParseTXT(t *testing.T) {
 		t.Fatalf("unexpected key")
 	}
 }
-
-func TestItoa(t *testing.T) {
-	t.Parallel()
-
-	if got := itoa(0); got != "0" {
-		t.Fatalf("itoa(0)=%q", got)
-	}
-	if got := itoa(42); got != "42" {
-		t.Fatalf("itoa(42)=%q", got)
-	}
-	if got := itoa(-7); got != "-7" {
-		t.Fatalf("itoa(-7)=%q", got)
-	}
-}

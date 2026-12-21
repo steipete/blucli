@@ -3,16 +3,13 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
 	"strings"
-	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
-	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdRaw(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdRaw(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
 	var (
 		params   []string
 		mutating bool
@@ -52,9 +49,8 @@ func cmdRaw(ctx context.Context, out *output.Printer, cfg config.Config, cache c
 		return 2
 	}
 
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
 
@@ -68,7 +64,6 @@ func cmdRaw(ctx context.Context, out *output.Printer, cfg config.Config, cache c
 		query[strings.TrimSpace(k)] = strings.TrimSpace(v)
 	}
 
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 	data, err := client.RawGet(ctx, path, query, mutating)
 	if errors.Is(err, bluos.ErrDryRun) {
 		return 0

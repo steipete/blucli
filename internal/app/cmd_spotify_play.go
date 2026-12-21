@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"io"
 	"os"
 	"strings"
 	"time"
@@ -15,7 +14,7 @@ import (
 	"github.com/steipete/blucli/internal/spotify"
 )
 
-func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathSet, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathSet, target playerTarget, args []string) int {
 	flags := flag.NewFlagSet("spotify play", flag.ContinueOnError)
 	flags.SetOutput(out.Stderr())
 
@@ -47,13 +46,13 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 		return 2
 	}
 
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
+	device, resolveErr := target.resolve(ctx, target.name)
 	if resolveErr != nil {
 		out.Errorf("device: %v", resolveErr)
 		return 1
 	}
 
-	accessToken, _, err := spotifyAccessToken(ctx, paths, cfg, httpTimeout)
+	accessToken, _, err := spotifyAccessToken(ctx, paths, target.cfg, target.options.Timeout)
 	if err != nil {
 		out.Errorf("spotify play: %v", err)
 		return 1
@@ -61,13 +60,13 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 
 	playerName := ""
 	if spotifyDeviceID == "" {
-		st, err := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: true, Trace: nil}).Status(ctx, bluos.StatusOptions{})
+		st, err := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: target.options.Timeout, DryRun: true}).Status(ctx, bluos.StatusOptions{})
 		if err == nil {
 			playerName = strings.TrimSpace(st.Name)
 		}
 	}
 
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
+	client := bluos.NewClient(device.BaseURL(), target.options)
 	if !noActivate {
 		if err := client.Play(ctx, bluos.PlayOptions{URL: "Spotify:play"}); err != nil && !errors.Is(err, bluos.ErrDryRun) {
 			out.Errorf("spotify play: activate Spotify: %v", err)
@@ -77,7 +76,7 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 
 	api := spotify.NewAPI(spotify.APIOptions{
 		APIBaseURL: strings.TrimSpace(os.Getenv("BLU_SPOTIFY_API_BASE_URL")),
-		HTTP:       spotifyHTTPClient(httpTimeout),
+		HTTP:       spotifyHTTPClient(target.options.Timeout),
 	})
 
 	if spotifyDeviceID == "" {
@@ -123,37 +122,28 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 		chosenType = autoPickType(query, res)
 	}
 
+	var uris []string
+	var result map[string]any
 	switch chosenType {
 	case "track":
 		if pick < 0 || pick >= len(res.Tracks.Items) {
-			out.Errorf("spotify play: pick out of range for tracks (0..%d): %d", max0(len(res.Tracks.Items)-1), pick)
+			out.Errorf("spotify play: pick out of range for tracks (0..%d): %d", max(0, len(res.Tracks.Items)-1), pick)
 			return 2
 		}
-		if len(res.Tracks.Items) == 0 {
-			out.Errorf("spotify play: no track results")
-			return 1
-		}
+
 		uri := strings.TrimSpace(res.Tracks.Items[pick].URI)
 		if uri == "" {
 			out.Errorf("spotify play: missing track uri")
 			return 1
 		}
-		_ = api.Transfer(ctx, accessToken, spotifyDeviceID, false) // best-effort; some accounts/devices behave differently.
-		if err := api.Play(ctx, accessToken, spotifyDeviceID, spotify.PlayRequest{URIs: []string{uri}}); err != nil {
-			out.Errorf("spotify play: %v", err)
-			return 1
-		}
-		out.Print(map[string]any{"type": "track", "uri": uri})
-		return 0
+		uris = []string{uri}
+		result = map[string]any{"type": "track", "uri": uri}
 	case "artist":
 		if pick < 0 || pick >= len(res.Artists.Items) {
-			out.Errorf("spotify play: pick out of range for artists (0..%d): %d", max0(len(res.Artists.Items)-1), pick)
+			out.Errorf("spotify play: pick out of range for artists (0..%d): %d", max(0, len(res.Artists.Items)-1), pick)
 			return 2
 		}
-		if len(res.Artists.Items) == 0 {
-			out.Errorf("spotify play: no artist results")
-			return 1
-		}
+
 		artist := res.Artists.Items[pick]
 		if strings.TrimSpace(artist.ID) == "" {
 			out.Errorf("spotify play: missing artist id")
@@ -168,7 +158,6 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 			out.Errorf("spotify play: artist has no top tracks")
 			return 1
 		}
-		var uris []string
 		for _, t := range top.Tracks {
 			if u := strings.TrimSpace(t.URI); u != "" {
 				uris = append(uris, u)
@@ -178,17 +167,21 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 			out.Errorf("spotify play: artist top tracks missing uris")
 			return 1
 		}
+		result = map[string]any{"type": "artist", "artist": artist.Name, "count": len(uris)}
+	default:
+		out.Errorf("spotify play: unknown --type %q (expected auto|artist|track)", playType)
+		return 2
+	}
+	if !target.options.DryRun {
+		// Some devices accept playback even if transfer fails.
 		_ = api.Transfer(ctx, accessToken, spotifyDeviceID, false)
 		if err := api.Play(ctx, accessToken, spotifyDeviceID, spotify.PlayRequest{URIs: uris}); err != nil {
 			out.Errorf("spotify play: %v", err)
 			return 1
 		}
-		out.Print(map[string]any{"type": "artist", "artist": artist.Name, "count": len(uris)})
-		return 0
-	default:
-		out.Errorf("spotify play: unknown --type %q (expected auto|artist|track)", playType)
-		return 2
 	}
+	out.Print(result)
+	return 0
 }
 
 func matchSpotifyDevice(devices []spotify.Device, playerName string) (spotify.Device, bool) {
@@ -239,13 +232,6 @@ func normalizeName(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.ReplaceAll(s, "  ", " ")
 	return s
-}
-
-func max0(v int) int {
-	if v < 0 {
-		return 0
-	}
-	return v
 }
 
 func spotifyAccessToken(ctx context.Context, paths config.PathSet, cfg config.Config, httpTimeout time.Duration) (string, config.Config, error) {

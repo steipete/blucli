@@ -4,7 +4,7 @@ import (
 	"context"
 	"errors"
 	"net"
-	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -46,30 +46,18 @@ func Discover(ctx context.Context) ([]Device, error) {
 		lsdpErr     error
 	)
 
-	mdnsFn := discoverMDNS
-	if v := ctx.Value(mdnsOverrideKey{}); v != nil {
-		if fn, ok := v.(DiscoverFunc); ok && fn != nil {
-			mdnsFn = fn
-		}
+	mdnsFn, _ := ctx.Value(mdnsOverrideKey{}).(DiscoverFunc)
+	if mdnsFn == nil {
+		mdnsFn = discoverMDNS
 	}
-
-	lsdpFn := discoverLSDP
-	if v := ctx.Value(lsdpOverrideKey{}); v != nil {
-		if fn, ok := v.(DiscoverFunc); ok && fn != nil {
-			lsdpFn = fn
-		}
+	lsdpFn, _ := ctx.Value(lsdpOverrideKey{}).(DiscoverFunc)
+	if lsdpFn == nil {
+		lsdpFn = discoverLSDP
 	}
 
 	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		mdnsDevices, mdnsErr = mdnsFn(ctx)
-	}()
-	go func() {
-		defer wg.Done()
-		lsdpDevices, lsdpErr = lsdpFn(ctx)
-	}()
+	wg.Go(func() { mdnsDevices, mdnsErr = mdnsFn(ctx) })
+	wg.Go(func() { lsdpDevices, lsdpErr = lsdpFn(ctx) })
 	wg.Wait()
 
 	// Prefer returning an error only if both mechanisms fail.
@@ -100,12 +88,7 @@ func Discover(ctx context.Context) ([]Device, error) {
 		seen[d.ID] = d
 	}
 
-	devices := make([]Device, 0, len(seen))
-	for _, d := range seen {
-		devices = append(devices, d)
-	}
-	sort.Slice(devices, func(i, j int) bool { return devices[i].ID < devices[j].ID })
-	return devices, nil
+	return devicesFromMap(seen), nil
 }
 
 func discoverMDNS(ctx context.Context) ([]Device, error) {
@@ -127,17 +110,15 @@ func discoverMDNS(ctx context.Context) ([]Device, error) {
 			continue
 		}
 
-		wg.Add(1)
-		go func(ch <-chan *zeroconf.ServiceEntry) {
-			defer wg.Done()
-			for entry := range ch {
+		wg.Go(func() {
+			for entry := range entries {
 				select {
 				case <-ctx.Done():
 					return
 				case out <- entry:
 				}
 			}
-		}(entries)
+		})
 	}
 
 	go func() {
@@ -166,15 +147,10 @@ func discoverMDNS(ctx context.Context) ([]Device, error) {
 		seen[device.ID] = device
 	}
 
-	devices := make([]Device, 0, len(seen))
-	for _, device := range seen {
-		devices = append(devices, device)
-	}
-	sort.Slice(devices, func(i, j int) bool { return devices[i].ID < devices[j].ID })
-	if len(devices) == 0 && resolverErr != nil {
+	if len(seen) == 0 && resolverErr != nil {
 		return nil, resolverErr
 	}
-	return devices, nil
+	return devicesFromMap(seen), nil
 }
 
 func deviceFromEntry(entry *zeroconf.ServiceEntry) (Device, bool) {
@@ -188,7 +164,7 @@ func deviceFromEntry(entry *zeroconf.ServiceEntry) (Device, bool) {
 	}
 
 	host := ip.String()
-	id := net.JoinHostPort(host, itoa(entry.Port))
+	id := net.JoinHostPort(host, strconv.Itoa(entry.Port))
 
 	typ := strings.TrimSuffix(entry.Service, ".")
 	typ = strings.TrimPrefix(typ, "_")
@@ -240,27 +216,4 @@ func parseTXT(records []string) map[string]string {
 		out[key] = value
 	}
 	return out
-}
-
-func itoa(i int) string {
-	// tiny helper; avoids strconv import on this file.
-	if i == 0 {
-		return "0"
-	}
-	neg := i < 0
-	if neg {
-		i = -i
-	}
-	var b [16]byte
-	n := len(b)
-	for i > 0 {
-		n--
-		b[n] = byte('0' + i%10)
-		i /= 10
-	}
-	if neg {
-		n--
-		b[n] = '-'
-	}
-	return string(b[n:])
 }

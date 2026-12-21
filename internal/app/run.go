@@ -68,11 +68,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "config paths: %v\n", err)
 		return 1
 	}
-	if resolved, err := config.ConfigPath(*flagConfigPath); err != nil {
-		fmt.Fprintf(stderr, "config path: %v\n", err)
-		return 1
-	} else {
-		paths.ConfigPath = resolved
+	if *flagConfigPath != "" {
+		paths.ConfigPath = *flagConfigPath
 	}
 
 	cfg, err := config.Load(config.LoadOptions{Path: paths.ConfigPath})
@@ -101,6 +98,14 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		return 0
 	}
 
+	target := playerTarget{
+		cfg: cfg, cache: cache, name: *flagDevice,
+		discover: *flagDiscover, discoverTimeout: *flagDiscTO,
+		options: bluos.Options{Timeout: *flagTimeout, DryRun: *flagDryRun},
+	}
+	if *flagTraceHTTP || *flagDryRun {
+		target.options.Trace = stderr
+	}
 	switch cmdArgs[0] {
 	case "help", "-h", "--help":
 		if len(cmdArgs) > 1 && usageCommand(stdout, cmdArgs[1]) {
@@ -114,59 +119,55 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	case "completions":
 		return cmdCompletions(out, cmdArgs[1:])
 	case "devices":
-		return cmdDevices(ctx, out, paths, cfg, cache, *flagDiscTO)
-	case "status":
-		device, resolveErr := resolveDevice(ctx, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO)
-		if resolveErr != nil {
-			out.Errorf("device: %v", resolveErr)
+		return cmdDevices(ctx, out, paths, cache, *flagDiscTO)
+	case "status", "now":
+		client := target.client(ctx, out)
+		if client == nil {
 			return 1
 		}
-		client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: *flagTimeout, DryRun: *flagDryRun, Trace: traceWriter(*flagTraceHTTP, *flagDryRun, stderr)})
 		status, err := client.Status(ctx, bluos.StatusOptions{})
 		if err != nil {
-			out.Errorf("status: %v", err)
+			out.Errorf("%s: %v", cmdArgs[0], err)
 			return 1
 		}
 		out.Print(status)
 		return 0
-	case "now":
-		return cmdNow(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr))
 	case "watch":
-		return cmdWatch(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdWatch(ctx, out, target, cmdArgs[1:])
 	case "play", "pause", "stop", "next", "prev":
-		return cmdPlayback(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[0], cmdArgs[1:])
+		return cmdPlayback(ctx, out, target, cmdArgs[0], cmdArgs[1:])
 	case "shuffle":
-		return cmdShuffle(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdShuffle(ctx, out, target, cmdArgs[1:])
 	case "repeat":
-		return cmdRepeat(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdRepeat(ctx, out, target, cmdArgs[1:])
 	case "volume":
-		return cmdVolume(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdVolume(ctx, out, target, cmdArgs[1:])
 	case "mute":
-		return cmdMute(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdMute(ctx, out, target, cmdArgs[1:])
 	case "group":
-		return cmdGroup(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdGroup(ctx, out, target, cmdArgs[1:])
 	case "queue":
-		return cmdQueue(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdQueue(ctx, out, target, cmdArgs[1:])
 	case "presets":
-		return cmdPresets(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdPresets(ctx, out, target, cmdArgs[1:])
 	case "browse":
-		return cmdBrowse(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdBrowse(ctx, out, target, cmdArgs[1:])
 	case "playlists":
-		return cmdPlaylists(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdPlaylists(ctx, out, target, cmdArgs[1:])
 	case "inputs":
-		return cmdInputs(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdInputs(ctx, out, target, cmdArgs[1:])
 	case "tunein":
-		return cmdTuneIn(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdTuneIn(ctx, out, target, cmdArgs[1:])
 	case "spotify":
-		return cmdSpotify(ctx, out, paths, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdSpotify(ctx, out, paths, target, cmdArgs[1:])
 	case "sleep":
-		return cmdSleep(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr))
+		return cmdSleep(ctx, out, target)
 	case "diag":
-		return cmdDiag(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr))
+		return cmdDiag(ctx, out, target)
 	case "doctor":
-		return cmdDoctor(ctx, out, cfg, cache, *flagDiscTO, *flagTimeout)
+		return cmdDoctor(ctx, out, *flagDiscTO, *flagTimeout)
 	case "raw":
-		return cmdRaw(ctx, out, cfg, cache, *flagDevice, *flagDiscover, *flagDiscTO, *flagTimeout, *flagDryRun, traceWriter(*flagTraceHTTP, *flagDryRun, stderr), cmdArgs[1:])
+		return cmdRaw(ctx, out, target, cmdArgs[1:])
 	default:
 		out.Errorf("unknown command: %q", cmdArgs[0])
 		usage(stderr)
@@ -229,11 +230,4 @@ func usageCommand(w io.Writer, cmd string) bool {
 	default:
 		return false
 	}
-}
-
-func traceWriter(traceHTTP, dryRun bool, stderr io.Writer) io.Writer {
-	if !traceHTTP && !dryRun {
-		return nil
-	}
-	return stderr
 }

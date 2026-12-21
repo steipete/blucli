@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/steipete/blucli/internal/bluos"
 	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
@@ -73,7 +74,7 @@ func TestSpotifyPlay_Branches(t *testing.T) {
 		var stdout bytes.Buffer
 		var stderr bytes.Buffer
 		out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
-		code := cmdSpotifyPlay(context.Background(), out, paths, cfg, config.DiscoveryCache{}, "", false, 0, 2*time.Second, false, nil, args)
+		code := cmdSpotifyPlay(context.Background(), out, paths, playerTarget{cfg: cfg, options: bluos.Options{Timeout: 2 * time.Second}}, args)
 		return code, stdout.String(), stderr.String()
 	}
 

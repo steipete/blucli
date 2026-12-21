@@ -1,7 +1,7 @@
 package bluos
 
 import (
-	"bytes"
+	"cmp"
 	"context"
 	"encoding/xml"
 	"errors"
@@ -49,6 +49,18 @@ type StatusOptions struct {
 	ETag           string
 }
 
+func (opts StatusOptions) query() url.Values {
+	q := url.Values{}
+	if opts.TimeoutSeconds > 0 {
+		q.Set("timeout", strconv.Itoa(opts.TimeoutSeconds))
+	}
+	if opts.ETag != "" {
+		q.Set("etag", opts.ETag)
+	}
+
+	return q
+}
+
 type Status struct {
 	XMLName xml.Name `xml:"status" json:"-"`
 
@@ -94,26 +106,11 @@ type Status struct {
 
 	ETagAttr string `xml:"etag,attr" json:"-"`
 	ETagElem string `xml:"etag" json:"-"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 func (c *Client) Status(ctx context.Context, opts StatusOptions) (Status, error) {
-	q := url.Values{}
-	if opts.TimeoutSeconds > 0 {
-		q.Set("timeout", strconv.Itoa(opts.TimeoutSeconds))
-	}
-	if opts.ETag != "" {
-		q.Set("etag", opts.ETag)
-	}
-
-	data, err := c.getRead(ctx, "/Status", q)
+	status, err := decodeXML[Status](c.getRead(ctx, "/Status", opts.query()))
 	if err != nil {
-		return Status{}, err
-	}
-
-	var status Status
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&status); err != nil {
 		return Status{}, err
 	}
 	status.normalize()
@@ -121,74 +118,27 @@ func (c *Client) Status(ctx context.Context, opts StatusOptions) (Status, error)
 }
 
 func (s *Status) normalize() {
-	if s.StateAttr != "" {
-		s.State = s.StateAttr
-	} else {
-		s.State = strings.TrimSpace(s.StateElem)
-	}
+	s.State = cmp.Or(s.StateAttr, strings.TrimSpace(s.StateElem))
+	s.Name = cmp.Or(s.NameAttr, strings.TrimSpace(s.NameElem))
+	s.Model = cmp.Or(s.ModelAttr, strings.TrimSpace(s.ModelElem))
+	s.Title = cmp.Or(s.TitleAttr, strings.TrimSpace(s.TitleElem))
+	s.Artist = cmp.Or(s.ArtistAttr, strings.TrimSpace(s.ArtistElem))
+	s.Album = cmp.Or(s.AlbumAttr, strings.TrimSpace(s.AlbumElem))
+	s.ETag = cmp.Or(s.ETagAttr, strings.TrimSpace(s.ETagElem))
 
-	if s.NameAttr != "" {
-		s.Name = s.NameAttr
-	} else {
-		s.Name = strings.TrimSpace(s.NameElem)
+	// A zero-valued attribute still overrides the element.
+	if v := cmp.Or(s.VolumeAttr, s.VolumeElem); v != nil {
+		s.Volume = *v
 	}
-
-	if s.ModelAttr != "" {
-		s.Model = s.ModelAttr
-	} else {
-		s.Model = strings.TrimSpace(s.ModelElem)
+	if v := cmp.Or(s.DBAttr, s.DBElem); v != nil {
+		s.DB = *v
 	}
-
-	if s.VolumeAttr != nil {
-		s.Volume = *s.VolumeAttr
-	} else if s.VolumeElem != nil {
-		s.Volume = *s.VolumeElem
+	if v := cmp.Or(s.MuteAttr, s.MuteElem); v != nil {
+		s.Mute = *v
 	}
-
-	if s.DBAttr != nil {
-		s.DB = *s.DBAttr
-	} else if s.DBElem != nil {
-		s.DB = *s.DBElem
+	if v := cmp.Or(s.SecsAttr, s.SecsElem); v != nil {
+		s.Secs = *v
 	}
-
-	if s.MuteAttr != nil {
-		s.Mute = *s.MuteAttr
-	} else if s.MuteElem != nil {
-		s.Mute = *s.MuteElem
-	}
-
-	if s.SecsAttr != nil {
-		s.Secs = *s.SecsAttr
-	} else if s.SecsElem != nil {
-		s.Secs = *s.SecsElem
-	}
-
-	if s.TitleAttr != "" {
-		s.Title = s.TitleAttr
-	} else {
-		s.Title = strings.TrimSpace(s.TitleElem)
-	}
-	if s.ArtistAttr != "" {
-		s.Artist = s.ArtistAttr
-	} else {
-		s.Artist = strings.TrimSpace(s.ArtistElem)
-	}
-	if s.AlbumAttr != "" {
-		s.Album = s.AlbumAttr
-	} else {
-		s.Album = strings.TrimSpace(s.AlbumElem)
-	}
-
-	if s.ETagAttr != "" {
-		s.ETag = s.ETagAttr
-	} else {
-		s.ETag = strings.TrimSpace(s.ETagElem)
-	}
-}
-
-type SyncStatusOptions struct {
-	TimeoutSeconds int
-	ETag           string
 }
 
 type SyncStatus struct {
@@ -208,8 +158,6 @@ type SyncStatus struct {
 
 	Master *SyncMaster `xml:"master" json:"master,omitempty"`
 	Slaves []SyncSlave `xml:"slave" json:"slaves,omitempty"`
-
-	AnyAttrs []xml.Attr `xml:",any,attr" json:"-"`
 }
 
 type SyncMaster struct {
@@ -222,22 +170,9 @@ type SyncSlave struct {
 	Port int    `xml:"port,attr" json:"port"`
 }
 
-func (c *Client) SyncStatus(ctx context.Context, opts SyncStatusOptions) (SyncStatus, error) {
-	q := url.Values{}
-	if opts.TimeoutSeconds > 0 {
-		q.Set("timeout", strconv.Itoa(opts.TimeoutSeconds))
-	}
-	if opts.ETag != "" {
-		q.Set("etag", opts.ETag)
-	}
-
-	data, err := c.getRead(ctx, "/SyncStatus", q)
+func (c *Client) SyncStatus(ctx context.Context, opts StatusOptions) (SyncStatus, error) {
+	sync, err := decodeXML[SyncStatus](c.getRead(ctx, "/SyncStatus", opts.query()))
 	if err != nil {
-		return SyncStatus{}, err
-	}
-
-	var sync SyncStatus
-	if err := xml.NewDecoder(bytes.NewReader(data)).Decode(&sync); err != nil {
 		return SyncStatus{}, err
 	}
 	if sync.Master != nil {
@@ -415,6 +350,18 @@ func (c *Client) RemoveSlave(ctx context.Context, opts RemoveSlaveOptions) error
 	return err
 }
 
+func decodeXML[T any](data []byte, err error) (T, error) {
+	var result T
+	if err != nil {
+		return result, err
+	}
+	if err := xml.Unmarshal(data, &result); err != nil {
+		var zero T
+		return zero, err
+	}
+	return result, nil
+}
+
 func (c *Client) getRead(ctx context.Context, path string, query url.Values) ([]byte, error) {
 	return c.get(ctx, path, query, false)
 }
@@ -445,13 +392,12 @@ func (c *Client) get(ctx context.Context, path string, query url.Values, mutatin
 	if err != nil {
 		return nil, err
 	}
+	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		defer resp.Body.Close()
 		data, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
 		return nil, fmt.Errorf("http %d: %s", resp.StatusCode, string(data))
 	}
 
-	defer resp.Body.Close()
 	data, err := io.ReadAll(io.LimitReader(resp.Body, 2<<20))
 	if err != nil {
 		return nil, err

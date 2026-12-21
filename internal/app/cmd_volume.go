@@ -3,27 +3,21 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
-	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
-	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdVolume(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdVolume(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
 	if len(args) == 0 {
 		out.Errorf("volume: missing subcommand (get|set|up|down)")
 		return 2
 	}
 
-	device, err := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if err != nil {
-		out.Errorf("device: %v", err)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 
 	switch args[0] {
 	case "get":
@@ -52,21 +46,14 @@ func cmdVolume(ctx context.Context, out *output.Printer, cfg config.Config, cach
 			return 1
 		}
 		return 0
-	case "up":
-		if err := client.VolumeDeltaDB(ctx, bluos.VolumeDeltaDBOptions{DeltaDB: 2, TellSlaves: true}); err != nil {
-			if errors.Is(err, bluos.ErrDryRun) {
-				return 0
-			}
-			out.Errorf("volume up: %v", err)
-			return 1
+	case "up", "down":
+		delta := 2
+		if args[0] == "down" {
+			delta = -delta
 		}
-		return 0
-	case "down":
-		if err := client.VolumeDeltaDB(ctx, bluos.VolumeDeltaDBOptions{DeltaDB: -2, TellSlaves: true}); err != nil {
-			if errors.Is(err, bluos.ErrDryRun) {
-				return 0
-			}
-			out.Errorf("volume down: %v", err)
+		err := client.VolumeDeltaDB(ctx, bluos.VolumeDeltaDBOptions{DeltaDB: delta, TellSlaves: true})
+		if err != nil && !errors.Is(err, bluos.ErrDryRun) {
+			out.Errorf("volume %s: %v", args[0], err)
 			return 1
 		}
 		return 0

@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"errors"
-	"io"
 	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
@@ -26,10 +25,7 @@ type doctorRow struct {
 	Model string `json:"model,omitempty"`
 }
 
-func cmdDoctor(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, discoverTimeout, httpTimeout time.Duration) int {
-	_ = cfg
-	_ = cache
-
+func cmdDoctor(ctx context.Context, out *output.Printer, discoverTimeout, httpTimeout time.Duration) int {
 	ctx, cancel := context.WithTimeout(ctx, discoverTimeout)
 	defer cancel()
 
@@ -79,13 +75,13 @@ type diagReport struct {
 	Queue   bluos.Playlist   `json:"queue"`
 }
 
-func cmdDiag(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer) int {
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
+func cmdDiag(ctx context.Context, out *output.Printer, target playerTarget) int {
+	device, resolveErr := target.resolve(ctx, target.name)
 	if resolveErr != nil {
 		out.Errorf("device: %v", resolveErr)
 		return 1
 	}
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
+	client := bluos.NewClient(device.BaseURL(), target.options)
 
 	status, err := client.Status(ctx, bluos.StatusOptions{})
 	if err != nil {
@@ -93,7 +89,7 @@ func cmdDiag(ctx context.Context, out *output.Printer, cfg config.Config, cache 
 		return 1
 	}
 
-	sync, err := client.SyncStatus(ctx, bluos.SyncStatusOptions{})
+	sync, err := client.SyncStatus(ctx, bluos.StatusOptions{})
 	if err != nil {
 		out.Errorf("diag syncstatus: %v", err)
 		return 1

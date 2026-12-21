@@ -29,7 +29,7 @@ func TestSyncStatusRequestAndParsing(t *testing.T) {
 	baseURL, _ := url.Parse(srv.URL)
 	client := NewClient(baseURL, Options{})
 
-	s, err := client.SyncStatus(context.Background(), SyncStatusOptions{TimeoutSeconds: 30, ETag: "prev"})
+	s, err := client.SyncStatus(context.Background(), StatusOptions{TimeoutSeconds: 30, ETag: "prev"})
 	if err != nil {
 		t.Fatalf("SyncStatus() err = %v", err)
 	}

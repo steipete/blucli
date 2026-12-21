@@ -75,12 +75,6 @@ func TestParsePort(t *testing.T) {
 func TestClassHelpers(t *testing.T) {
 	t.Parallel()
 
-	if !isPlayerClass(0x0001) || !isPlayerClass(0x0008) {
-		t.Fatalf("expected player class")
-	}
-	if isPlayerClass(0x1234) {
-		t.Fatalf("unexpected player class")
-	}
 	if classToType(0x0001) != "musc" || classToType(0x0003) != "musp" || classToType(0x0006) != "musz" || classToType(0x0008) != "mush" {
 		t.Fatalf("classToType mismatch")
 	}

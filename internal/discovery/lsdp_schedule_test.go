@@ -15,11 +15,7 @@ func TestSendLSDPQueries_SevenAbsoluteOffsetsWithMillisecondJitter(t *testing.T)
 
 	const jitterMillis = 125
 	jitter := time.Duration(jitterMillis) * time.Millisecond
-	if jitter < time.Millisecond || jitter >= 250*time.Millisecond {
-		t.Fatalf("jitter %s is not a millisecond count below 250ms", jitter)
-	}
-
-	offsets := lsdpQueryOffsets()
+	offsets := []time.Duration{0, time.Second, 2 * time.Second, 3 * time.Second, 5 * time.Second, 7 * time.Second, 10 * time.Second}
 	dsts := []net.IP{net.IPv4(192, 168, 1, 255), net.IPv4(10, 0, 0, 255)}
 	query := buildLSDPQueryAll()
 	const port = 11430

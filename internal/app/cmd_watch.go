@@ -4,30 +4,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
-	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdWatch(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdWatch(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
 	if len(args) == 0 {
 		out.Errorf("watch: missing type (status|sync)")
 		return 2
 	}
 
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+	target.options.Timeout = max(target.options.Timeout, 40*time.Second)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-	clientTimeout := httpTimeout
-	if clientTimeout < 40*time.Second {
-		clientTimeout = 40 * time.Second
-	}
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: clientTimeout, DryRun: dryRun, Trace: trace})
 
 	switch args[0] {
 	case "status":
@@ -73,7 +66,7 @@ func watchSync(ctx context.Context, out *output.Printer, client *bluos.Client) i
 		default:
 		}
 
-		sync, err := client.SyncStatus(ctx, bluos.SyncStatusOptions{TimeoutSeconds: 30, ETag: lastETag})
+		sync, err := client.SyncStatus(ctx, bluos.StatusOptions{TimeoutSeconds: 30, ETag: lastETag})
 		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 			continue
 		}
@@ -88,13 +81,11 @@ func watchSync(ctx context.Context, out *output.Printer, client *bluos.Client) i
 	}
 }
 
-func cmdSleep(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer) int {
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+func cmdSleep(ctx context.Context, out *output.Printer, target playerTarget) int {
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 	minutes, err := client.Sleep(ctx)
 	if errors.Is(err, bluos.ErrDryRun) {
 		return 0

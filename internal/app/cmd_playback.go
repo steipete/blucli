@@ -4,24 +4,22 @@ import (
 	"context"
 	"errors"
 	"flag"
-	"io"
 	"strings"
-	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
-	"github.com/steipete/blucli/internal/config"
 	"github.com/steipete/blucli/internal/output"
 )
 
-func cmdPlayback(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, verb string, args []string) int {
-	device, resolveErr := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if resolveErr != nil {
-		out.Errorf("device: %v", resolveErr)
+func cmdPlayback(ctx context.Context, out *output.Printer, target playerTarget, verb string, args []string) int {
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
 
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
-
+	if verb != "play" && len(args) > 0 {
+		out.Errorf("%s: unexpected args: %q", verb, strings.Join(args, " "))
+		return 2
+	}
 	var err error
 	switch verb {
 	case "play":
@@ -57,28 +55,12 @@ func cmdPlayback(ctx context.Context, out *output.Printer, cfg config.Config, ca
 		})
 		err = client.Play(ctx, opts)
 	case "pause":
-		if len(args) > 0 {
-			out.Errorf("pause: unexpected args: %q", strings.Join(args, " "))
-			return 2
-		}
 		err = client.Pause(ctx, bluos.PauseOptions{})
 	case "stop":
-		if len(args) > 0 {
-			out.Errorf("stop: unexpected args: %q", strings.Join(args, " "))
-			return 2
-		}
 		err = client.Stop(ctx)
 	case "next":
-		if len(args) > 0 {
-			out.Errorf("next: unexpected args: %q", strings.Join(args, " "))
-			return 2
-		}
 		err = client.Skip(ctx)
 	case "prev":
-		if len(args) > 0 {
-			out.Errorf("prev: unexpected args: %q", strings.Join(args, " "))
-			return 2
-		}
 		err = client.Back(ctx)
 	default:
 		out.Errorf("unknown playback command: %q", verb)
@@ -95,58 +77,38 @@ func cmdPlayback(ctx context.Context, out *output.Printer, cfg config.Config, ca
 	return 0
 }
 
-func cmdShuffle(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdShuffle(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
 	if len(args) == 0 {
 		out.Errorf("shuffle: missing arg (on|off)")
 		return 2
 	}
 
-	device, err := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if err != nil {
-		out.Errorf("device: %v", err)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
 
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
-
-	switch args[0] {
-	case "on":
-		if err := client.Shuffle(ctx, true); err != nil {
-			if errors.Is(err, bluos.ErrDryRun) {
-				return 0
-			}
-			out.Errorf("shuffle on: %v", err)
-			return 1
-		}
-		return 0
-	case "off":
-		if err := client.Shuffle(ctx, false); err != nil {
-			if errors.Is(err, bluos.ErrDryRun) {
-				return 0
-			}
-			out.Errorf("shuffle off: %v", err)
-			return 1
-		}
-		return 0
-	default:
+	if args[0] != "on" && args[0] != "off" {
 		out.Errorf("shuffle: unknown arg %q (expected on|off)", args[0])
 		return 2
 	}
+	if err := client.Shuffle(ctx, args[0] == "on"); err != nil && !errors.Is(err, bluos.ErrDryRun) {
+		out.Errorf("shuffle %s: %v", args[0], err)
+		return 1
+	}
+	return 0
 }
 
-func cmdRepeat(ctx context.Context, out *output.Printer, cfg config.Config, cache config.DiscoveryCache, deviceArg string, allowDiscover bool, discoverTimeout, httpTimeout time.Duration, dryRun bool, trace io.Writer, args []string) int {
+func cmdRepeat(ctx context.Context, out *output.Printer, target playerTarget, args []string) int {
 	if len(args) == 0 {
 		out.Errorf("repeat: missing arg (off|track|queue)")
 		return 2
 	}
 
-	device, err := resolveDevice(ctx, cfg, cache, deviceArg, allowDiscover, discoverTimeout)
-	if err != nil {
-		out.Errorf("device: %v", err)
+	client := target.client(ctx, out)
+	if client == nil {
 		return 1
 	}
-
-	client := bluos.NewClient(device.BaseURL(), bluos.Options{Timeout: httpTimeout, DryRun: dryRun, Trace: trace})
 
 	state, ok := map[string]int{
 		"queue": 0,

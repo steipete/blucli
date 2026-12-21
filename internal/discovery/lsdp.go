@@ -12,8 +12,6 @@ import (
 
 const lsdpPort = 11430
 
-var lsdpClasses = []uint16{0x0001, 0x0003, 0x0006, 0x0008}
-
 type lsdpPortOverrideKey struct{}
 
 func WithLSDPPortOverride(ctx context.Context, port int) context.Context {
@@ -74,7 +72,8 @@ func discoverLSDP(ctx context.Context) ([]Device, error) {
 				continue
 			}
 			for _, record := range announce.Records {
-				if !isPlayerClass(record.Class) {
+				typ := classToType(record.Class)
+				if typ == "" {
 					continue
 				}
 				port := 11000
@@ -94,7 +93,7 @@ func discoverLSDP(ctx context.Context) ([]Device, error) {
 					Host:    host,
 					Port:    port,
 					Name:    name,
-					Type:    classToType(record.Class),
+					Type:    typ,
 					Version: record.TXT["version"],
 					Source:  "lsdp",
 				}
@@ -104,7 +103,6 @@ func discoverLSDP(ctx context.Context) ([]Device, error) {
 }
 
 type lsdpAnnounce struct {
-	NodeID  []byte
 	Address net.IP
 	Records []lsdpRecord
 }
@@ -125,14 +123,10 @@ func parseLSDP(packet []byte) ([]lsdpAnnounce, bool) {
 	if string(packet[1:5]) != "LSDP" {
 		return nil, false
 	}
-	// version := packet[5]
 
 	p := hdrLen
 	var announces []lsdpAnnounce
 	for p < len(packet) {
-		if p+1 > len(packet) {
-			break
-		}
 		msgLen := int(packet[p])
 		if msgLen <= 0 || p+msgLen > len(packet) {
 			break
@@ -140,22 +134,13 @@ func parseLSDP(packet []byte) ([]lsdpAnnounce, bool) {
 		msg := packet[p : p+msgLen]
 		p += msgLen
 
-		if len(msg) < 2 {
-			continue
-		}
-		switch msg[1] {
-		case 'A':
-			ann, ok := parseAnnounce(msg)
-			if ok {
+		if len(msg) >= 2 && msg[1] == 'A' {
+			if ann, ok := parseAnnounce(msg); ok {
 				announces = append(announces, ann)
 			}
-		default:
 		}
 	}
-	if len(announces) == 0 {
-		return nil, false
-	}
-	return announces, true
+	return announces, len(announces) > 0
 }
 
 func parseAnnounce(msg []byte) (lsdpAnnounce, bool) {
@@ -166,15 +151,10 @@ func parseAnnounce(msg []byte) (lsdpAnnounce, bool) {
 	}
 	nodeIDLen := int(msg[i])
 	i++
-	if i+nodeIDLen > len(msg) {
+	if i+nodeIDLen >= len(msg) {
 		return lsdpAnnounce{}, false
 	}
-	nodeID := append([]byte(nil), msg[i:i+nodeIDLen]...)
 	i += nodeIDLen
-
-	if i >= len(msg) {
-		return lsdpAnnounce{}, false
-	}
 	addrLen := int(msg[i])
 	i++
 	if addrLen != 4 || i+addrLen > len(msg) {
@@ -232,22 +212,11 @@ func parseAnnounce(msg []byte) (lsdpAnnounce, bool) {
 		records = append(records, lsdpRecord{Class: class, TXT: txt})
 	}
 
-	return lsdpAnnounce{NodeID: nodeID, Address: address, Records: records}, true
+	return lsdpAnnounce{Address: address, Records: records}, true
 }
 
 func buildLSDPQueryAll() []byte {
-	// Mirrors BluOS Controller app:
-	// [6, 'L','S','D','P', 1, 5, 'Q', 1, 0xFF, 0xFF]
-	return []byte{6, 76, 83, 68, 80, 1, 5, 'Q', 1, 0xFF, 0xFF}
-}
-
-func isPlayerClass(class uint16) bool {
-	for _, c := range lsdpClasses {
-		if class == c {
-			return true
-		}
-	}
-	return false
+	return []byte{6, 'L', 'S', 'D', 'P', 1, 5, 'Q', 1, 0xFF, 0xFF}
 }
 
 func classToType(class uint16) string {
@@ -402,6 +371,5 @@ func sendLSDPQueries(ctx context.Context, conn lsdpQueryConn, port int, query []
 }
 
 func rand250ms() int {
-	// Small, deterministic-ish jitter. The value is a millisecond count.
-	return int(time.Now().UnixNano() % int64(250*time.Millisecond/time.Millisecond))
+	return int(time.Now().UnixNano() % 250)
 }

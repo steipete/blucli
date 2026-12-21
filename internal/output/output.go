@@ -57,8 +57,6 @@ func (p *Printer) Print(v any) {
 		p.printPlaylists(value)
 	case bluos.RadioBrowse:
 		p.printRadioBrowse(value)
-	case map[string]any:
-		p.printJSON(value)
 	default:
 		p.printJSON(v)
 	}

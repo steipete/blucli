@@ -10,8 +10,5 @@ func (c *Client) RawGet(ctx context.Context, path string, params map[string]stri
 	for k, v := range params {
 		q.Set(k, v)
 	}
-	if mutating {
-		return c.getWrite(ctx, path, q)
-	}
-	return c.getRead(ctx, path, q)
+	return c.get(ctx, path, q, mutating)
 }
