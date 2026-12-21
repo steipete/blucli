@@ -90,6 +90,8 @@ blu spotify search "Gareth Emery"
 blu spotify play "Gareth Emery"
 ```
 
+With `--dry-run spotify play`, the CLI still looks up the device and searches Spotify. It prints the selected track or artist without activating the player, transferring playback, or starting music.
+
 As an alternative, save a BluOS preset from Spotify and load it with `blu presets load <id>`.
 
 ## Shell completions

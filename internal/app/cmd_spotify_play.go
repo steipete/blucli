@@ -123,37 +123,28 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 		chosenType = autoPickType(query, res)
 	}
 
+	var uris []string
+	var result map[string]any
 	switch chosenType {
 	case "track":
 		if pick < 0 || pick >= len(res.Tracks.Items) {
-			out.Errorf("spotify play: pick out of range for tracks (0..%d): %d", max0(len(res.Tracks.Items)-1), pick)
+			out.Errorf("spotify play: pick out of range for tracks (0..%d): %d", max(0, len(res.Tracks.Items)-1), pick)
 			return 2
 		}
-		if len(res.Tracks.Items) == 0 {
-			out.Errorf("spotify play: no track results")
-			return 1
-		}
+
 		uri := strings.TrimSpace(res.Tracks.Items[pick].URI)
 		if uri == "" {
 			out.Errorf("spotify play: missing track uri")
 			return 1
 		}
-		_ = api.Transfer(ctx, accessToken, spotifyDeviceID, false) // best-effort; some accounts/devices behave differently.
-		if err := api.Play(ctx, accessToken, spotifyDeviceID, spotify.PlayRequest{URIs: []string{uri}}); err != nil {
-			out.Errorf("spotify play: %v", err)
-			return 1
-		}
-		out.Print(map[string]any{"type": "track", "uri": uri})
-		return 0
+		uris = []string{uri}
+		result = map[string]any{"type": "track", "uri": uri}
 	case "artist":
 		if pick < 0 || pick >= len(res.Artists.Items) {
-			out.Errorf("spotify play: pick out of range for artists (0..%d): %d", max0(len(res.Artists.Items)-1), pick)
+			out.Errorf("spotify play: pick out of range for artists (0..%d): %d", max(0, len(res.Artists.Items)-1), pick)
 			return 2
 		}
-		if len(res.Artists.Items) == 0 {
-			out.Errorf("spotify play: no artist results")
-			return 1
-		}
+
 		artist := res.Artists.Items[pick]
 		if strings.TrimSpace(artist.ID) == "" {
 			out.Errorf("spotify play: missing artist id")
@@ -168,7 +159,6 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 			out.Errorf("spotify play: artist has no top tracks")
 			return 1
 		}
-		var uris []string
 		for _, t := range top.Tracks {
 			if u := strings.TrimSpace(t.URI); u != "" {
 				uris = append(uris, u)
@@ -178,17 +168,21 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 			out.Errorf("spotify play: artist top tracks missing uris")
 			return 1
 		}
+		result = map[string]any{"type": "artist", "artist": artist.Name, "count": len(uris)}
+	default:
+		out.Errorf("spotify play: unknown --type %q (expected auto|artist|track)", playType)
+		return 2
+	}
+	if !dryRun {
+		// Some devices accept playback even if transfer fails.
 		_ = api.Transfer(ctx, accessToken, spotifyDeviceID, false)
 		if err := api.Play(ctx, accessToken, spotifyDeviceID, spotify.PlayRequest{URIs: uris}); err != nil {
 			out.Errorf("spotify play: %v", err)
 			return 1
 		}
-		out.Print(map[string]any{"type": "artist", "artist": artist.Name, "count": len(uris)})
-		return 0
-	default:
-		out.Errorf("spotify play: unknown --type %q (expected auto|artist|track)", playType)
-		return 2
 	}
+	out.Print(result)
+	return 0
 }
 
 func matchSpotifyDevice(devices []spotify.Device, playerName string) (spotify.Device, bool) {
@@ -239,13 +233,6 @@ func normalizeName(s string) string {
 	s = strings.ToLower(strings.TrimSpace(s))
 	s = strings.ReplaceAll(s, "  ", " ")
 	return s
-}
-
-func max0(v int) int {
-	if v < 0 {
-		return 0
-	}
-	return v
 }
 
 func spotifyAccessToken(ctx context.Context, paths config.PathSet, cfg config.Config, httpTimeout time.Duration) (string, config.Config, error) {

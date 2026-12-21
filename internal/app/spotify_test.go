@@ -187,9 +187,6 @@ func TestSpotifyHelpers(t *testing.T) {
 	if got := normalizeName("  Garrett   Emery  "); got != "garrett  emery" {
 		t.Fatalf("normalizeName = %q; want garrett  emery", got)
 	}
-	if got := max0(-1); got != 0 {
-		t.Fatalf("max0 = %d; want 0", got)
-	}
 }
 
 func TestSpotifyAccessTokenErrorsAndFastPath(t *testing.T) {

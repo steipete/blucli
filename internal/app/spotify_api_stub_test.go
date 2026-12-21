@@ -25,7 +25,7 @@ func TestSpotifyDevicesSearchAndPlay_StubbedAPI(t *testing.T) {
 
 	spotifySrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if got := r.Header.Get("Authorization"); got != "Bearer AT" {
-			t.Fatalf("auth = %q; want Bearer AT", got)
+			t.Errorf("auth = %q; want Bearer AT", got)
 		}
 		w.Header().Set("Content-Type", "application/json")
 		switch {
@@ -45,7 +45,7 @@ func TestSpotifyDevicesSearchAndPlay_StubbedAPI(t *testing.T) {
 			w.WriteHeader(http.StatusNoContent)
 		case r.Method == http.MethodPut && r.URL.Path == "/v1/me/player/play":
 			if r.URL.Query().Get("device_id") != "dev1" {
-				t.Fatalf("device_id = %q; want dev1", r.URL.Query().Get("device_id"))
+				t.Errorf("device_id = %q; want dev1", r.URL.Query().Get("device_id"))
 			}
 			b, _ := io.ReadAll(r.Body)
 			mu.Lock()
@@ -81,6 +81,21 @@ func TestSpotifyDevicesSearchAndPlay_StubbedAPI(t *testing.T) {
 		},
 	}
 	paths := config.PathSet{ConfigPath: filepath.Join(t.TempDir(), "config.json")}
+
+	for _, mode := range []string{"track", "artist"} {
+		var stdout, stderr bytes.Buffer
+		out := output.New(output.Options{Stdout: &stdout, Stderr: &stderr})
+		code := cmdSpotifyPlay(t.Context(), out, paths, cfg, config.DiscoveryCache{}, "", false, 0, 3*time.Second, true, &stderr,
+			[]string{"--type", mode, "--spotify-device", "dev1", "anything"})
+		if code != 0 || !strings.Contains(stdout.String(), `"type": "`+mode+`"`) {
+			t.Fatalf("dry-run %s: exit %d, stdout=%q stderr=%q", mode, code, stdout.String(), stderr.String())
+		}
+		mu.Lock()
+		if gotPlayBody != "" || gotTransfer != 0 {
+			t.Errorf("dry-run %s sent a playback or transfer request", mode)
+		}
+		mu.Unlock()
+	}
 
 	{
 		var stdout bytes.Buffer
