@@ -1,8 +1,8 @@
 # Releasing blucli
 
 Releases use `.github/workflows/release-unified.yml`, pinned to
-`openclaw/release-workflows` v1 at
-`fc49859568b3781af7663bee48c003fd987dc08b`. The shared Go CLI archetype
+`openclaw/release-workflows` v1.13.1 at
+`99313604435007b1bf10d809cf997a12458001e5`. The shared Go CLI archetype
 builds with GoReleaser, signs and notarizes the macOS binaries, and verifies
 an immutable artifact independently as Intel (under Rosetta) and Apple Silicon
 on `xcode-27` before publishing.
