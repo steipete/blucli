@@ -1,5 +1,7 @@
 # Changelog
 
+## Unreleased
+
 ## 0.1.12 (2026-12-22)
 
 **Highlights:** `queue clear --help` no longer sends a clear request, `spotify logout --help` no longer rewrites your configuration, and blank targets no longer fall back to the default player.
