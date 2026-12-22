@@ -1,11 +1,13 @@
 # Changelog
 
-## 0.1.12 (Unreleased)
+## 0.1.12 (2026-12-22)
+
+**Highlights:** `queue clear --help` no longer sends a clear request, `spotify logout --help` no longer rewrites your configuration, and blank targets no longer fall back to the default player.
 
 ### Changes
 
-- Reject blank targets and filters instead of falling back to a default player or unfiltered request, and reject misplaced device, config and dry-run options.
 - Show nested command help without contacting players or changing configuration, including `queue clear --help` and `spotify logout --help`.
+- Reject blank targets and filters instead of falling back to a default player or unfiltered request, and reject misplaced device, config and dry-run options.
 
 ## 0.1.11 (2026-12-21)
 
