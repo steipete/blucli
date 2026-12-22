@@ -15,7 +15,7 @@ func cmdQueue(ctx context.Context, out *output.Printer, target playerTarget, arg
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		key, raw, inline := strings.Cut(arg, "=")
-		if !inline && (key == "-start" || key == "-end") {
+		if key == "-start" || key == "-end" {
 			key = "-" + key
 		}
 		if key != "--start" && key != "--end" {

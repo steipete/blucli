@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/steipete/blucli/internal/bluos"
@@ -18,6 +19,49 @@ const (
 	defaultDiscoveryTimeout = 4 * time.Second
 	defaultHTTPTimeout      = 5 * time.Second
 )
+
+// flag accepts the next option as a string value. Check the flag prefix
+// before parsing so a missing selector cannot swallow a safety flag.
+func parseOptions(fs *flag.FlagSet, args []string) bool {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+		if !strings.HasPrefix(arg, "-") || arg == "--" || arg == "-" {
+			break
+		}
+		name, value, inline := strings.Cut(strings.TrimLeft(arg, "-"), "=")
+		f := fs.Lookup(name)
+		if f == nil {
+			break
+		}
+		getter, ok := f.Value.(flag.Getter)
+		if !ok {
+			break
+		}
+		switch getter.Get().(type) {
+		case bool:
+			continue
+		case string:
+			if !inline {
+				i++
+				if i == len(args) {
+					break
+				}
+				value = args[i]
+			}
+			key, _, _ := strings.Cut(value, "=")
+			option := strings.HasPrefix(value, "--") || (strings.HasPrefix(key, "-") && fs.Lookup(key[1:]) != nil)
+			if strings.TrimSpace(value) == "" || (!inline && option) {
+				fmt.Fprintf(fs.Output(), "--%s requires a non-empty value\n", name)
+				return false
+			}
+		default:
+			if !inline {
+				i++
+			}
+		}
+	}
+	return fs.Parse(args) == nil
+}
 
 func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
@@ -43,7 +87,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		flagConfigPath = global.String("config", "", "config path (optional)")
 	)
 
-	if err := global.Parse(args); err != nil {
+	if !parseOptions(global, args) {
 		return 2
 	}
 
@@ -61,6 +105,37 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	if len(cmdArgs) == 0 {
 		usage(stderr)
 		return 2
+	}
+
+	if cmdArgs[0] == "help" {
+		if len(cmdArgs) < 2 || !usageCommand(stdout, cmdArgs[1]) {
+			usage(stdout)
+		}
+		return 0
+	}
+	for i, arg := range cmdArgs[1:] {
+		// Only commands with a flag set consume the end-of-options marker.
+		if arg == "--" {
+			cmd := cmdArgs[0]
+			if cmd == "play" || cmd == "browse" || cmd == "playlists" ||
+				(i > 0 && (cmd == "tunein" && cmdArgs[1] == "play" || cmd == "spotify" && (cmdArgs[1] == "play" || cmdArgs[1] == "login"))) {
+				break
+			}
+			fmt.Fprintf(stderr, "%s: unexpected -- separator\n", cmd)
+			return 2
+		}
+		if arg == "--help" || arg == "-h" || (i == 0 && arg == "help") {
+			if !usageCommand(stdout, cmdArgs[0]) {
+				usage(stdout)
+			}
+			return 0
+		}
+		key, _, _ := strings.Cut(arg, "=")
+		switch key {
+		case "--device", "-device", "--config", "-config", "--dry-run", "-dry-run":
+			fmt.Fprintf(stderr, "%s must precede the command\n", key)
+			return 2
+		}
 	}
 
 	paths, err := config.Paths()
@@ -90,14 +165,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		Stderr: stderr,
 	})
 
-	if len(cmdArgs) > 1 && (cmdArgs[1] == "-h" || cmdArgs[1] == "--help" || cmdArgs[1] == "help") {
-		if usageCommand(stdout, cmdArgs[0]) {
-			return 0
-		}
-		usage(stdout)
-		return 0
-	}
-
 	target := playerTarget{
 		cfg: cfg, cache: cache, name: *flagDevice,
 		discover: *flagDiscover, discoverTimeout: *flagDiscTO,
@@ -107,12 +174,6 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 		target.options.Trace = stderr
 	}
 	switch cmdArgs[0] {
-	case "help", "-h", "--help":
-		if len(cmdArgs) > 1 && usageCommand(stdout, cmdArgs[1]) {
-			return 0
-		}
-		usage(stdout)
-		return 0
 	case "version":
 		fmt.Fprintln(stdout, Version)
 		return 0

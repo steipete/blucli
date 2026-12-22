@@ -22,7 +22,7 @@ func cmdBrowse(ctx context.Context, out *output.Printer, target playerTarget, ar
 	flags.StringVar(&q, "q", "", "search query (optional)")
 	flags.BoolVar(&withContext, "context", false, "include context menu items")
 
-	if err := flags.Parse(args); err != nil {
+	if !parseOptions(flags, args) {
 		return 2
 	}
 
@@ -56,7 +56,7 @@ func cmdPlaylists(ctx context.Context, out *output.Printer, target playerTarget,
 	flags.StringVar(&category, "category", "", "category (optional)")
 	flags.StringVar(&expr, "expr", "", "search expression (optional)")
 
-	if err := flags.Parse(args); err != nil {
+	if !parseOptions(flags, args) {
 		return 2
 	}
 
@@ -94,7 +94,7 @@ func cmdInputs(ctx context.Context, out *output.Printer, target playerTarget, ar
 		out.Print(rb)
 		return 0
 	case "play":
-		if len(args) < 2 {
+		if len(args) < 2 || strings.TrimSpace(args[1]) == "" {
 			out.Errorf("inputs play: missing id")
 			return 2
 		}

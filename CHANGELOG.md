@@ -2,6 +2,11 @@
 
 ## 0.1.12 (Unreleased)
 
+### Changes
+
+- Reject blank targets and filters instead of falling back to a default player or unfiltered request, and reject misplaced device, config and dry-run options.
+- Show nested command help without contacting players or changing configuration, including `queue clear --help` and `spotify logout --help`.
+
 ## 0.1.11 (2026-12-21)
 
 **Highlights:** Spotify dry runs no longer transfer or start playback, and release binaries include Go 1.27.5 security fixes.

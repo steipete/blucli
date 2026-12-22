@@ -59,6 +59,8 @@ See the [usage guide](docs/usage.md) for command examples, Spotify setup, Docker
 4. the discovery cache, when it contains exactly one player
 5. live discovery, when it finds exactly one player
 
+Put global options such as `--device`, `--config` and `--dry-run` before the command. Omit an option to use its default. Explicit empty or whitespace-only targets and filters are errors, including values supplied by shell variables. Use `blu queue clear --help` or append `--help` to any other subcommand to see usage without loading configuration or contacting players.
+
 Run `blu devices` to refresh the cache. Discovery names work directly; aliases are useful for custom shortcuts or disambiguation.
 
 ## Configuration

@@ -32,7 +32,7 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 	flags.StringVar(&spotifyDeviceID, "spotify-device", "", "Spotify Connect device id (optional override)")
 	flags.BoolVar(&noActivate, "no-activate", false, "don't call Spotify:play on BluOS before controlling Spotify")
 
-	if err := flags.Parse(args); err != nil {
+	if !parseOptions(flags, args) {
 		return 2
 	}
 	rest := flags.Args()
@@ -114,9 +114,6 @@ func cmdSpotifyPlay(ctx context.Context, out *output.Printer, paths config.PathS
 	}
 
 	chosenType := strings.TrimSpace(strings.ToLower(playType))
-	if chosenType == "" {
-		chosenType = "auto"
-	}
 
 	if chosenType == "auto" {
 		chosenType = autoPickType(query, res)
