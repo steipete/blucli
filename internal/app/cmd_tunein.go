@@ -49,7 +49,7 @@ func cmdTuneIn(ctx context.Context, out *output.Printer, target playerTarget, ar
 		flags.IntVar(&pick, "pick", 0, "pick nth audio result (0-based)")
 		flags.StringVar(&id, "id", "", "play by TuneIn id (e.g. s21750 or t123)")
 
-		if err := flags.Parse(args[1:]); err != nil {
+		if !parseOptions(flags, args[1:]) {
 			return 2
 		}
 		rest := flags.Args()

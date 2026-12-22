@@ -15,7 +15,7 @@ func cmdGroup(ctx context.Context, out *output.Printer, target playerTarget, arg
 	for i := 0; i < len(args); i++ {
 		switch {
 		case args[i] == "--name":
-			if i+1 >= len(args) {
+			if i+1 >= len(args) || strings.HasPrefix(args[i+1], "--") {
 				out.Errorf("group: --name requires value")
 				return 2
 			}
@@ -25,6 +25,11 @@ func cmdGroup(ctx context.Context, out *output.Printer, target playerTarget, arg
 			groupName = strings.TrimPrefix(args[i], "--name=")
 		default:
 			subArgs = append(subArgs, args[i])
+			continue
+		}
+		if strings.TrimSpace(groupName) == "" {
+			out.Errorf("group: --name requires a non-empty value")
+			return 2
 		}
 	}
 
@@ -49,7 +54,7 @@ func cmdGroup(ctx context.Context, out *output.Printer, target playerTarget, arg
 		return 0
 	case "add", "remove":
 		action := subArgs[0]
-		if len(subArgs) < 2 {
+		if len(subArgs) < 2 || strings.TrimSpace(subArgs[1]) == "" {
 			out.Errorf("group %s: missing slave (host[:port] or alias)", action)
 			return 2
 		}

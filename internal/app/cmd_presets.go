@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"github.com/steipete/blucli/internal/bluos"
 	"github.com/steipete/blucli/internal/output"
@@ -29,7 +30,7 @@ func cmdPresets(ctx context.Context, out *output.Printer, target playerTarget, a
 		out.Print(presets)
 		return 0
 	case "load":
-		if len(args) < 2 {
+		if len(args) < 2 || strings.TrimSpace(args[1]) == "" {
 			out.Errorf("presets load: missing id")
 			return 2
 		}

@@ -30,7 +30,7 @@ func cmdSpotifyLogin(ctx context.Context, out *output.Printer, paths config.Path
 	flags.StringVar(&redirect, "redirect", "http://127.0.0.1:8974/callback", "redirect URL (must be allowed in Spotify app settings)")
 	flags.BoolVar(&noOpen, "no-open", false, "don't open browser, just print URL")
 
-	if err := flags.Parse(args); err != nil {
+	if !parseOptions(flags, args) {
 		return 2
 	}
 

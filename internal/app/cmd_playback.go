@@ -33,13 +33,17 @@ func cmdPlayback(ctx context.Context, out *output.Printer, target playerTarget, 
 		flags.IntVar(&seekSeconds, "seek", 0, "seek seconds")
 		flags.IntVar(&id, "id", 0, "play id")
 
-		if err := flags.Parse(args); err != nil {
+		if !parseOptions(flags, args) {
 			return 2
 		}
 		rest := flags.Args()
 		if playURL == "" && len(rest) > 0 {
 			playURL = strings.Join(rest, " ")
 			playURL = strings.TrimSpace(playURL)
+			if playURL == "" {
+				out.Errorf("play: URL must not be blank")
+				return 2
+			}
 		} else if playURL != "" && len(rest) > 0 {
 			out.Errorf("play: unexpected args: %q", strings.Join(rest, " "))
 			return 2
