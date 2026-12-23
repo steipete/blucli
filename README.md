@@ -16,7 +16,7 @@ Homebrew installs the `blu` command on macOS or Linux:
 brew install steipete/tap/blucli
 ```
 
-With Go 1.25 or newer:
+With Go 1.26 or newer:
 
 ```bash
 go install github.com/steipete/blucli/cmd/blu@latest
@@ -79,7 +79,7 @@ The default config file is `~/Library/Application Support/blu/config.json` on ma
 
 ## Development
 
-CI and release builds use Go 1.27.5, while the source minimum remains Go 1.25.
+CI and release builds use Go 1.27.5, while the source minimum is Go 1.26.
 macOS jobs run on the Apple Silicon `xcode-27` image and smoke-test Intel release
 binaries with Rosetta. Both macOS architectures require macOS 13.0 or newer.
 
