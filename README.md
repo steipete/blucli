@@ -2,7 +2,7 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/steipete/blucli/ci.yml?branch=main&style=flat-square&label=ci)](https://github.com/steipete/blucli/actions/workflows/ci.yml)
 [![GitHub release](https://img.shields.io/github/v/release/steipete/blucli?style=flat-square)](https://github.com/steipete/blucli/releases/latest)
-[![Go](https://img.shields.io/badge/Go-1.25%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
+[![Go](https://img.shields.io/badge/Go-1.26%2B-00ADD8?style=flat-square&logo=go&logoColor=white)](go.mod)
 [![License](https://img.shields.io/github/license/steipete/blucli?style=flat-square)](LICENSE)
 [![Homebrew](https://img.shields.io/badge/Homebrew-steipete%2Ftap-FBB040?style=flat-square&logo=homebrew&logoColor=black)](https://github.com/steipete/homebrew-tap)
 
@@ -16,7 +16,7 @@ Homebrew installs the `blu` command on macOS or Linux:
 brew install steipete/tap/blucli
 ```
 
-With Go 1.25 or newer:
+With Go 1.26 or newer:
 
 ```bash
 go install github.com/steipete/blucli/cmd/blu@latest
@@ -79,7 +79,7 @@ The default config file is `~/Library/Application Support/blu/config.json` on ma
 
 ## Development
 
-CI and release builds use Go 1.27.5, while the source minimum remains Go 1.25.
+CI and release builds use Go 1.27.5, while the source minimum is Go 1.26.
 macOS jobs run on the Apple Silicon `xcode-27` image and smoke-test Intel release
 binaries with Rosetta. Both macOS architectures require macOS 13.0 or newer.
 

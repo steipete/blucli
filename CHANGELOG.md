@@ -2,6 +2,10 @@
 
 ## 0.1.13 (Unreleased)
 
+### Changes
+
+- Update Go networking libraries. Building from source needs Go 1.26.
+
 ## 0.1.12 (2026-12-22)
 
 **Highlights:** `queue clear --help` no longer sends a clear request, `spotify logout --help` no longer rewrites your configuration, and blank targets no longer fall back to the default player.
